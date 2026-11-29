@@ -85,3 +85,4 @@ When any conflict arises, the **plugin rules files win**.
 ## 6. Subagent Delegation Tier
 
 - **Delegation Tier**: For `[QUENCH-DISPATCH: RUNNER | RESEARCH]`, honor `runner_subagent_model_hint` if set; otherwise prefer a lightweight/fast tier over inheriting the main session model (escalate only if unavailable or failing). For `[QUENCH-DISPATCH: REVIEWER]`, prefer a strong-reasoning tier.
+- **Built-In Native Subagents Only**: Use host built-in native subagents directly with `[QUENCH-DISPATCH: ...]` envelopes; dynamically defining or registering custom subagent types is strictly prohibited.

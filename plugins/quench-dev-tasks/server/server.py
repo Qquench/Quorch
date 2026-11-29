@@ -2096,7 +2096,9 @@ def _resolve_handoff_envelope(
     subagent_available = subagent_allowed and subagent_supported
 
     subagent_prompt = (
+        f"[QUENCH-DISPATCH: REVIEWER]\n"
         f"Role: Senior Architecture Reviewer (Quench Governance Framework).\n"
+        f"Dispatch via host built-in native subagent (strong-reasoning tier; never custom plugin or dynamic subagent).\n"
         f"You are invoked to conduct an in-depth, read-only architectural review for Task '{task_id}'.\n"
         f"Task Path: {rel_task_path}\n"
         f"Handoff Reason: {reason}\n"
@@ -2104,17 +2106,24 @@ def _resolve_handoff_envelope(
         f"CRITICAL DISCIPLINE & INSTRUCTIONS:\n"
         f"1. You are strictly in READ-ONLY mode. Do NOT edit or overwrite any project source code files directly;\n"
         f"2. Conduct deep causal analysis, evaluate concurrency, anti-patterns, boundary conditions, and test assertions;\n"
-        f"3. On review completion, callback via `dev_tasks_confirm` to transition approved tasks, or provide revision guidance."
+        f"3. On review completion, invoke `dev_tasks_confirm` directly to transition approved tasks, or return blocking findings."
     )
 
     subagent_strat: Dict[str, Any] = {
         "strategy": "subagent",
         "available": subagent_available,
         "payload": {
-            "agent": "reviewer",
+            "dispatch_mode": "host_native_subagent",
+            "role": "reviewer",
+            "envelope": "[QUENCH-DISPATCH: REVIEWER]",
+            "model_tier": "strong_reasoning",
+            "skill_ref": "dev-tasks-review/SKILL.md",
             "prompt": subagent_prompt,
             "context_files": safe_context_files,
-            "callback_instruction": "Inspect task specification, conduct read-only review, and callback with dev_tasks_confirm upon approval.",
+            "callback_instruction": (
+                "Dispatch via host built-in native subagent (strong-reasoning tier; never custom plugin agent); "
+                "conduct read-only review and invoke dev_tasks_confirm directly or return blocking findings."
+            ),
         },
     }
 
@@ -3539,7 +3548,7 @@ def dev_tasks_escalate(
         "task_file": target_path,
         "reason": reason,
         "context_files_loaded": len(context_snippets),
-        "suggested_subagent": "reviewer",
+        "suggested_subagent": "host_native_reviewer",
         "handoff_required": True,
         "auto_diagnostics": auto_diagnostics,
         "engine": engine_provider,
@@ -3547,8 +3556,8 @@ def dev_tasks_escalate(
         "handoff_card": envelope.get("legacy_card_markdown", ""),
         "instruction": (
             "[Architectural Escalation Recorded] Task escalated for in-depth review. "
-            "Follow harness_next_action to evaluate via dev_reviewer_submit(mode='audit') or dispatch to Reviewer subagent / "
-            "【任务疑难升级已记录】请遵照 harness_next_action 调用 dev_reviewer_submit(mode='audit') 进行高阶推演，或派发 Reviewer 子 Agent。"
+            "Follow harness_next_action to evaluate via dev_reviewer_submit(mode='audit') or dispatch to host built-in native Reviewer subagent / "
+            "【任务疑难升级已记录】请遵照 harness_next_action 调用 dev_reviewer_submit(mode='audit') 进行高阶推演，或派发宿主内置原生 Reviewer 子 Agent。"
         ),
         "prompt_hint": (
             f"Reviewer consultation recommended for Task {task_id}.\n"

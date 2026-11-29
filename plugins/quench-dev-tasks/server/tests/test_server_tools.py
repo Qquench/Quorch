@@ -99,7 +99,7 @@ def test_full_tool_workflow(mock_workspace):
     # 6. 模拟 escalate
     esc = dev_tasks_escalate(ws, "2026-09-11_feature_test.md", "1.1", "死锁难题需架构模型深度审视")
     assert esc["status"] == "escalated"
-    assert "reviewer" in esc["suggested_subagent"]
+    assert esc["suggested_subagent"] == "host_native_reviewer"
 
     # 7. 完成任务 complete
     comp = dev_tasks_complete(ws, "2026-09-11_feature_test.md", "1.1", dod_output="All tests passed")

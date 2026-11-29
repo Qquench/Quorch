@@ -43,14 +43,14 @@ def test_c3_card_three_states_trigger():
 
 
 def test_quench_dispatch_envelope_present():
-    """Assert AGENTS.md, agent.md, and external-executor-onboarding.md declare QUENCH-DISPATCH envelopes."""
+    """Assert AGENTS.md, dev-tasks-review/SKILL.md, and external-executor-onboarding.md declare QUENCH-DISPATCH envelopes."""
     agents_md = _read_doc("AGENTS.md")
-    agent_md = _read_doc("plugins/quench-dev-tasks/agents/reviewer/agent.md")
+    review_skill_md = _read_doc("plugins/quench-dev-tasks/skills/dev-tasks-review/SKILL.md")
     onboarding_md = _read_doc("docs/guides/external-executor-onboarding.md")
 
     for doc_name, content in [
         ("AGENTS.md", agents_md),
-        ("agent.md", agent_md),
+        ("dev-tasks-review/SKILL.md", review_skill_md),
         ("external-executor-onboarding.md", onboarding_md),
     ]:
         assert "QUENCH-DISPATCH" in content, f"{doc_name} must declare [QUENCH-DISPATCH: ...] envelope"
@@ -81,7 +81,7 @@ def test_host_neutral_verbs_in_prompts():
     docs_to_check = [
         "AGENTS.md",
         "plugins/quench-dev-tasks/skills/dev-tasks-workflow/SKILL.md",
-        "plugins/quench-dev-tasks/agents/reviewer/agent.md",
+        "plugins/quench-dev-tasks/skills/dev-tasks-review/SKILL.md",
         "docs/guides/external-executor-onboarding.md",
     ]
     host_specific_tools = [
@@ -101,6 +101,11 @@ def test_host_neutral_verbs_in_prompts():
             assert not match, (
                 f"Found forbidden host-specific tool '{tool}' in role contract/verb section of {rel_path}"
             )
+
+
+def test_no_plugin_custom_agents_directory() -> None:
+    """Assert the retired custom plugin agents directory does not exist."""
+    assert not (REPO_ROOT / "plugins/quench-dev-tasks/agents").exists()
 
 
 # --- Case 12 & CI Incident Guide Documentation Invariants (TP-1) ---

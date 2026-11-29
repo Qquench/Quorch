@@ -48,6 +48,7 @@ Rules > Skills > `AGENTS.md`. Rules win on conflict.
 - **Fallback Notice Transfer**: If `dev_tasks_status` returns `fallback_notice`, the main session must verbatim relay it to the user in its first turn.
 - **Envelope Routing**: Structured delegation uses `[QUENCH-DISPATCH: RUNNER | REVIEWER | RESEARCH]` envelope routing with host-neutral abstract verbs.
 - **Delegation Tier**: For `[QUENCH-DISPATCH: RUNNER | RESEARCH]`, honor `runner_subagent_model_hint` if set; otherwise prefer a lightweight/fast tier over inheriting the main session model (escalate only if unavailable or failing). For `[QUENCH-DISPATCH: REVIEWER]`, prefer a strong-reasoning tier.
+- **Built-In Native Subagents Only**: Use host built-in native subagents directly with `[QUENCH-DISPATCH: ...]` envelopes; dynamically defining or registering custom subagent types is strictly prohibited.
 
 <!-- QUENCH-CORE-INVARIANTS:BEGIN -->
 ## 5. Reminder: What You Must NOT Do
