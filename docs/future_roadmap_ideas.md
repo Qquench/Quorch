@@ -57,6 +57,17 @@
 
 ---
 
+### 1.4 [P2] [Trigger-Gated] Upward High-Tier Native Subagent Reviewing in Standard Mode (标准模式轻量主会话向上唤起高阶原生子代理审查)
+
+- **Wake-up Trigger Condition (唤醒触发条件)**:
+  - Activated only when the host supports invoking a high-tier native subagent upward from a lightweight main session (unlike the `2026-10-31` baseline where upward `Model="pro"` routed to a legacy tier rather than the flagship tier).
+- **Pre-Design Anchors (锁定前置设计锚点)**:
+  1. **Native Subagents Only**: Use host built-in native subagents exclusively (never custom plugin agents or dynamically registered subagent types).
+  2. **Direct `dev_tasks_confirm` Sign-Off with `INV-6` Guard**: In `standard` mode, the high-tier native subagent directly signs off via `dev_tasks_confirm` with `file_scope_guard` backing `INV-6` (prohibit the lightweight main session from signing off based on text feedback alone).
+  3. **Anti-Forgery Attestation Prerequisite**: Before relaxing `_MODE_ACCEPTED_SOURCES["standard"]`, first implement anti-forgery audit attestation credentials so subagent verdicts cannot be spoofed by the runner session.
+
+---
+
 ## 2. Evaluated Ledger: Graduated & Rejected / Superseded Ideas (已评估历史账本)
 
 ### ✔️ 2026-12-01 — Controlled Overwrite Manifest Hash Sync & Whitelist Path Canonicalization — Graduated (v1.37)
@@ -86,7 +97,7 @@
      - `invoke_subagent` `Model` enum remains strictly `["inherit", "flash_lite", "flash", "pro"]` (and custom subagent `.md` YAML frontmatter `model:` supports the exact same four values)—there is **no `"argon"` enum option**.
      - Controlled runtime probing confirmed that `invoke_subagent(..., Model="pro")` still routes to the legacy **Gemini 3.x Pro** tier (`input_tokens: 29,499` matching `Model="flash"`'s `29,480` tokenizer framing rather than Argon's `28,954`, with ~170s single-turn latency), so **a `Flash` main session still cannot invoke `Argon` upward as a Reviewer subagent**.
      - Conversely, when **Argon** is the main session, `invoke_subagent(..., Model="inherit")` **does cleanly spawn Argon subagents** (`input_tokens: 28,954`), and `Model="flash"` spawns fast `Flash` worker/research subagents.
-  3. **Resolution**: `v1.25` Inverted Mode (Argon as Main Session orchestrator/reviewer + downward `Model="flash"` Runner/Research subagents) achieves the exact `$0` extra API cost goal cleanly without needing upward subagent elevation or custom subagent verdict-signing tools. Existing `reviewer_channel="host_subagent"` and `agents/reviewer/agent.md` remain frozen as minimal compatibility stubs only.
+  3. **Resolution**: `v1.25` Inverted Mode (Argon as Main Session orchestrator/reviewer + downward `Model="flash"` Runner/Research subagents) achieves the exact `$0` extra API cost goal cleanly without needing upward subagent elevation or custom subagent verdict-signing tools. Existing `reviewer_channel="host_subagent"` remains a minimal compatibility stub, and `agents/reviewer/agent.md` has been retired and deleted in `v1.37` (with its envelope dispatch and subagent status-exemption contract consolidated into `plugins/quench-dev-tasks/skills/dev-tasks-review/SKILL.md`).
 
 ---
 

@@ -46,7 +46,6 @@ governance_scope:
     - "plugins/quench-dev-tasks/mcp_config.json"
     - "plugins/quench-dev-tasks/rules/**"
     - "plugins/quench-dev-tasks/skills/**"
-    - "plugins/quench-dev-tasks/agents/**"
   unmanaged_paths:
     - "docs/**"
     - "*.md"

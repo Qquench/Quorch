@@ -706,6 +706,8 @@ def canonical_artifact_ref(workspace_root: str, task_file: str, task_id: str) ->
     return f"{rel_posix}#{str(task_id).strip()}"
 
 
+# Standard mode intentionally locks accepted_sources to {"reviewer_client"}; never relax to accept host_subagent
+# until upward high-tier native subagent reviewing is supported and anti-forgery attestation credentials are in place.
 _MODE_ACCEPTED_SOURCES: Final[Mapping[str, frozenset[str]]] = MappingProxyType({
     "standard": frozenset({"reviewer_client"}),
     "inverted": frozenset({"reviewer_client", "host_subagent"}),

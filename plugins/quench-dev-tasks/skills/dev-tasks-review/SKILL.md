@@ -134,3 +134,11 @@ When the agile runner model calls `dev_tasks_escalate` to awaken the Reviewer:
 }
 ```
 
+---
+
+## 6. Envelope Dispatch & Communication Contract (信封路由与交互契约)
+
+- **Envelope Headers**: Structured delegation uses `[QUENCH-DISPATCH: RUNNER | REVIEWER | RESEARCH]` envelope routing to delineate caller expectations and execution roles.
+- **Host-Neutral Abstract Verbs**: All delegated operations must use host-neutral abstract verbs (`read`, `write`, `execute_test`, `search`, `mcp_call`, `consult_review`), never referencing host-specific tool identifiers (enforcing INV-5 vendor neutrality).
+- **Subagent Status Exemption (子代理免调 status)**: Subagents are strictly exempt from calling `dev_tasks_status`. All task context and targets are delivered via the incoming dispatch envelope.
+

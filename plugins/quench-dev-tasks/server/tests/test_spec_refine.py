@@ -235,7 +235,7 @@ def test_dev_tasks_escalate_backward_compat_and_diagnostics(sample_ws):
     assert res["status"] == "escalated"
     assert res["task_id"] == "1.1"
     assert res["reason"] == "订单分布式死锁无法收敛"
-    assert "reviewer" in res["suggested_subagent"]
+    assert res["suggested_subagent"] == "host_native_reviewer"
     assert res["handoff_required"] is True
     assert res["context_files_loaded"] == 1
 

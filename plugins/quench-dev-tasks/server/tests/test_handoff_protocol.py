@@ -344,11 +344,43 @@ def test_legacy_backward_compatibility_fields(test_workspace):
         reason="Test Escalation",
     )
     assert res_esc["status"] == "escalated"
+    assert res_esc["suggested_subagent"] == "host_native_reviewer"
+    assert "host built-in native Reviewer subagent" in res_esc["instruction"]
     assert "reviewer_handoff" in res_esc
     assert "handoff_card" in res_esc
     assert res_esc["handoff_card"] == res_esc["reviewer_handoff"]["legacy_card_markdown"]
     assert "instruction" in res_esc
     assert "prompt_hint" in res_esc
+
+
+def test_subagent_payload_uses_host_native_contract(test_workspace):
+    """Verify subagent handoff payload enforces host built-in native subagent contract."""
+    cfg = load_project_config(test_workspace)
+    envelope = _resolve_handoff_envelope(
+        workspace_root=test_workspace,
+        config=cfg,
+        task_id="37.2",
+        task_path="docs/dev_tasks/2026-09-21_test_task.md",
+        reason="batch_complete",
+        host_capabilities=["subagent"],
+    )
+
+    assert envelope["preferred"] == "subagent"
+    assert [s["strategy"] for s in envelope["strategies"]] == ["subagent", "engine", "manual"]
+
+    subagent_strat = envelope["strategies"][0]
+    assert subagent_strat["available"] is True
+    payload = subagent_strat["payload"]
+    assert payload["dispatch_mode"] == "host_native_subagent"
+    assert "agent" not in payload
+    assert payload["role"] == "reviewer"
+    assert payload["envelope"] == "[QUENCH-DISPATCH: REVIEWER]"
+    assert payload["model_tier"] == "strong_reasoning"
+    assert payload["skill_ref"] == "dev-tasks-review/SKILL.md"
+    assert "host built-in native subagent" in payload["prompt"]
+    assert "host built-in native subagent" in payload["callback_instruction"]
+    assert "dev_tasks_confirm" in payload["prompt"]
+    assert "dev_tasks_confirm" in payload["callback_instruction"]
 
 
 def test_config_migration_auto(tmp_path):

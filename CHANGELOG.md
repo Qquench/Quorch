@@ -10,6 +10,11 @@ Unlike real-time specification documents (which reflect only the active design),
 - **Task 37.3**: Reconcile-Time Whitelist Path Canonicalization
 - **Task 37.4**: Hook Glob & Audit Gate Path Alignment
 
+## [2026-11-29] 2026-11-29_v1_37_native_subagent_reviewer_and_custom_agent_retirement.md
+
+- **Task 37.1**: 退役自定义插件 Agent，收敛审查信封契约至 Skill、三端路由卡与未来路线锚点
+- **Task 37.2**: 改造服务端 Subagent Handoff 载荷为宿主原生契约并预留标准模式审计锚点
+
 ## [2026-11-27] 2026-11-27_ci_tier1_fast_budget_fix.md
 
 - **Task 36.17**: 修复 Windows CI Tier-1 耗时红灯：重型用例归位 Tier-2、无损优化 AST 扫描并收敛 TIER1_HARD_FAIL_S 为 10.0s SSOT

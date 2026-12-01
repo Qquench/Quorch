@@ -2156,6 +2156,28 @@
       "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
       "git_index_mtime": 1795700340.2949452,
       "released": true
+    },
+    "2026-11-29_v1_37_native_subagent_reviewer_and_custom_agent_retirement::37.1": {
+      "task_id": "2026-11-29_v1_37_native_subagent_reviewer_and_custom_agent_retirement::37.1",
+      "md_sha256": "773da254d92f7a7f1a81460ebaf0389419f06b597e0f9ceeaa33a3e2a2969c68",
+      "generation": 1,
+      "holder_token": "token_1795920112954_73892",
+      "last_heartbeat_monotonic_ns": 1454537781000000,
+      "last_heartbeat_wall_utc": "2026-11-29T02:45:51.243351+00:00",
+      "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
+      "git_index_mtime": 1795919871.1138132,
+      "released": true
+    },
+    "2026-11-29_v1_37_native_subagent_reviewer_and_custom_agent_retirement::37.2": {
+      "task_id": "2026-11-29_v1_37_native_subagent_reviewer_and_custom_agent_retirement::37.2",
+      "md_sha256": "773da254d92f7a7f1a81460ebaf0389419f06b597e0f9ceeaa33a3e2a2969c68",
+      "generation": 1,
+      "holder_token": "token_1795920366727_73892",
+      "last_heartbeat_monotonic_ns": 1454831031000000,
+      "last_heartbeat_wall_utc": "2026-11-29T02:50:44.496068+00:00",
+      "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
+      "git_index_mtime": 1795919871.1138132,
+      "released": true
     }
   }
 }
