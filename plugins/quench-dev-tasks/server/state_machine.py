@@ -18,6 +18,7 @@ from manifest import (
     load_baseline_snapshot,
     reconcile_workspace_against_whitelist,
 )
+from path_guard import canonicalize_whitelist_entries
 from task_status import (
     STATUS_PENDING,
     STATUS_CONFIRMED,
@@ -174,12 +175,14 @@ def extract_task_whitelist(task_file_content: str, task_id: str) -> list[str]:
             line = line.strip()
             if not line:
                 continue
+            line = re.sub(r"^(?:[-*+]\s+|\d+\.\s+|>\s+)", "", line).strip().strip("`'\" ")
             cleaned = re.sub(r"^\[(?:MODIFY|NEW|DELETE|RENAME)\]\s*", "", line, flags=re.IGNORECASE).strip()
             cleaned = re.sub(r"\s*[\(（][^\)）]*[\)）]\s*$", "", cleaned).strip()
             if cleaned:
-                parts = cleaned.split("->") if "->" in cleaned else [cleaned]
+                parts = re.split(r"\s*(?:->|➔)\s*", cleaned) if ("->" in cleaned or "➔" in cleaned) else [cleaned]
                 for p in parts:
                     p = re.sub(r"\s*[\(（][^\)）]*[\)）]\s*$", "", p).strip()
+                    p = p.strip("`'\" ")
                     p = p.replace("\\", "/")
                     while p.startswith("./"):
                         p = p[2:]
@@ -223,7 +226,10 @@ def _verify_scope_reconciliation(
     with open(filepath, "r", encoding="utf-8") as f:
         content = f.read()
 
-    whitelist = extract_task_whitelist(content, task_id)
+    whitelist = canonicalize_whitelist_entries(
+        extract_task_whitelist(content, task_id),
+        base_dir=ws,
+    )
     default_unmanaged = [".agents/**", "docs/**", "*.md"]
     unmanaged = list(default_unmanaged)
     try:

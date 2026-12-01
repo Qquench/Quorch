@@ -264,6 +264,41 @@ def canonicalize_path(
     return unicodedata.normalize("NFC", rel)
 
 
+def canonicalize_whitelist_entries(
+    whitelist: Sequence[str],
+    *,
+    base_dir: str | os.PathLike[str],
+    follow_symlinks: bool = True,
+) -> list[str]:
+    """Normalize whitelist entries against base_dir, skipping '.' and out-of-workspace traversal entries."""
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for raw_entry in whitelist:
+        if raw_entry is None:
+            continue
+        entry = str(raw_entry).strip()
+        if not entry:
+            continue
+        entry = re.sub(r"^(?:[-*+]\s+|\d+\.\s+|>\s+)", "", entry).strip().strip("`'\" ")
+        if not entry:
+            continue
+        norm_entry = entry.replace("\\", "/")
+        while norm_entry.startswith("./"):
+            norm_entry = norm_entry[2:]
+        if not norm_entry or norm_entry == ".":
+            continue
+        try:
+            canon = canonicalize_path(norm_entry, base_dir=base_dir, follow_symlinks=follow_symlinks)
+        except PathTraversalError:
+            continue
+        if not canon or canon == ".":
+            continue
+        if canon not in seen:
+            seen.add(canon)
+            normalized.append(canon)
+    return normalized
+
+
 def comparison_key(canonical_path: str, *, case_sensitive: bool) -> str:
     """Generate platform-aware comparison key (casefold when case_sensitive=False)."""
     norm = unicodedata.normalize("NFC", str(canonical_path).replace("\\", "/"))
@@ -357,9 +392,20 @@ def check_whitelist_subset(
 ) -> SubsetCheckResult:
     """Verify that all touched paths fall strictly within declared whitelist."""
     cs = (sys.platform != "win32") if case_sensitive is None else bool(case_sensitive)
+    raw_wl = [str(w) for w in whitelist]
+    if sys.platform == "win32" and cs:
+        # Preserve declared case on Windows when case_sensitive=True is requested,
+        # while still validating symlink confinement via follow_symlinks=True.
+        safe_wl = []
+        for w in raw_wl:
+            if canonicalize_whitelist_entries([w], base_dir=base_dir, follow_symlinks=True):
+                safe_wl.append(w)
+        canonical_wl = canonicalize_whitelist_entries(safe_wl, base_dir=base_dir, follow_symlinks=False)
+    else:
+        canonical_wl = canonicalize_whitelist_entries(raw_wl, base_dir=base_dir)
     norm_whitelist = frozenset(
-        comparison_key(str(w).replace("\\", "/"), case_sensitive=cs)
-        for w in whitelist
+        comparison_key(w, case_sensitive=cs)
+        for w in canonical_wl
     )
 
     violating: list[str] = []
@@ -370,7 +416,7 @@ def check_whitelist_subset(
             violating.append(str(p).replace("\\", "/"))
             continue
 
-        if not is_within_whitelist(can_rel, whitelist, case_sensitive=cs):
+        if not is_within_whitelist(can_rel, canonical_wl, case_sensitive=cs):
             violating.append(can_rel)
 
     return SubsetCheckResult(

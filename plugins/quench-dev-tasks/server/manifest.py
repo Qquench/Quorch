@@ -24,7 +24,7 @@ import filelock
 T = TypeVar("T")  # TypeVar 兼容 Python < 3.12，非 PEP 695 [T]
 
 from observability_policy import MAX_RECORD_BYTES
-from path_guard import is_within_whitelist
+from path_guard import canonicalize_whitelist_entries, is_within_whitelist
 
 MANIFEST_REL_PATH = ".agents/.quorch/manifest.json"
 MANIFEST_WARN_BYTES: Final[int] = 256 * 1024
@@ -636,6 +636,90 @@ def register_proposal(workspace_root: str, *, task_id: str, md_path: str) -> str
     return mutate_manifest_under_lock(workspace_root, _mutator)
 
 
+def sync_proposal_hashes(
+    workspace_root: str,
+    *,
+    md_path: str,
+    task_ids: Sequence[str],
+    expected_prev_hash: Optional[str] = None,
+    sibling_task_ids: Sequence[str] = (),
+) -> str:
+    """Sync manifest md_sha256 for controlled task writes and untampered siblings.
+
+    - Unconditionally updates/creates TaskRecord md_sha256 for `task_ids` (newly created
+      or rewritten editable tasks), preserving generation, holder_token, and released.
+    - Updates `sibling_task_ids` ONLY when `expected_prev_hash` is non-empty AND
+      `existing.md_sha256 == expected_prev_hash`, ensuring prior out-of-band tampering
+      is never laundered.
+    """
+    resolved_md_path = md_path if os.path.isabs(md_path) else os.path.join(workspace_root, md_path)
+    if not os.path.isfile(resolved_md_path):
+        raise FileNotFoundError(f"Task file not found / 任务文件不存在: {md_path}")
+
+    with open(resolved_md_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    current_hash = compute_normalized_md_hash(content)
+
+    if not task_ids and not sibling_task_ids:
+        return current_hash
+
+    def _mutator(manifest: Manifest) -> Tuple[Manifest, str]:
+        git_head_sha, git_index_mtime = _get_git_metadata(workspace_root)
+        now_mono = time.monotonic_ns()
+        now_wall = datetime.now(timezone.utc).isoformat()
+        new_manifest = Manifest(schema_version=manifest.schema_version, records=dict(manifest.records))
+        updated_ns_ids: set[str] = set()
+
+        for tid in task_ids:
+            tid_clean = str(tid).strip()
+            if not tid_clean:
+                continue
+            namespaced_id = _resolve_namespaced_id(manifest, tid_clean, resolved_md_path)
+            existing = manifest.records.get(namespaced_id)
+            gen = existing.generation if existing else 0
+            holder = existing.holder_token if existing else ""
+            released = existing.released if existing else False
+
+            new_manifest.records[namespaced_id] = TaskRecord(
+                task_id=namespaced_id,
+                md_sha256=current_hash,
+                generation=gen,
+                holder_token=holder,
+                last_heartbeat_monotonic_ns=now_mono,
+                last_heartbeat_wall_utc=now_wall,
+                git_head_sha=git_head_sha,
+                git_index_mtime=git_index_mtime,
+                released=released,
+            )
+            updated_ns_ids.add(namespaced_id)
+
+        if expected_prev_hash:
+            for stid in sibling_task_ids:
+                stid_clean = str(stid).strip()
+                if not stid_clean:
+                    continue
+                namespaced_id = _resolve_namespaced_id(manifest, stid_clean, resolved_md_path)
+                if namespaced_id in updated_ns_ids:
+                    continue
+                existing = manifest.records.get(namespaced_id)
+                if existing is not None and existing.md_sha256 == expected_prev_hash:
+                    new_manifest.records[namespaced_id] = TaskRecord(
+                        task_id=namespaced_id,
+                        md_sha256=current_hash,
+                        generation=existing.generation,
+                        holder_token=existing.holder_token,
+                        last_heartbeat_monotonic_ns=now_mono,
+                        last_heartbeat_wall_utc=now_wall,
+                        git_head_sha=git_head_sha,
+                        git_index_mtime=git_index_mtime,
+                        released=existing.released,
+                    )
+
+        return new_manifest, current_hash
+
+    return mutate_manifest_under_lock(workspace_root, _mutator)
+
+
 def _safe_relpath(target_path: str, real_ws: str) -> str:
     """Compute workspace-relative POSIX path with realpath + ValueError protection and leading './' stripping."""
     real_target = os.path.realpath(os.path.abspath(target_path))
@@ -1096,6 +1180,7 @@ def reconcile_workspace_against_whitelist(
                 modified_files.add(rel_p)
 
     # 3. Filter modified files against unmanaged patterns and whitelist
+    normalized_whitelist = canonicalize_whitelist_entries(whitelist_paths, base_dir=real_ws)
     violating: list[str] = []
 
     for f_rel in modified_files:
@@ -1103,7 +1188,7 @@ def reconcile_workspace_against_whitelist(
             # Unmanaged path (e.g. docs, markdown, baselines), allowed to change freely
             continue
 
-        if not is_within_whitelist(f_rel, whitelist_paths, case_sensitive=cs):
+        if not is_within_whitelist(f_rel, normalized_whitelist, case_sensitive=cs):
             violating.append(f_rel)
 
     elapsed_ms = (time.perf_counter() - start_time) * 1000

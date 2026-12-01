@@ -59,6 +59,15 @@
 
 ## 2. Evaluated Ledger: Graduated & Rejected / Superseded Ideas (已评估历史账本)
 
+### ✔️ 2026-12-01 — Controlled Overwrite Manifest Hash Sync & Whitelist Path Canonicalization — Graduated (v1.37)
+- **Status**: **✔️ Graduated (v1.37)** — Delivered and archived in `docs/roadmap/archive/v1.37_controlled_overwrite_hash_and_path_canonicalization_roadmap.md` (`docs/dev_tasks/archive/2026-12-01_v1_37_overwrite_hash_and_path_canonicalization.md`).
+- **Delivered Capabilities**:
+  1. **Controlled Overwrite Manifest Hash Sync (`Task 37.1`)**: Added `manifest.sync_proposal_hashes` and updated `task_writer.write_task_file_guarded` so `overwrite`/`upsert`/`append` refresh `md_sha256` for rewritten editable/new tasks (preserving `generation`, `holder_token`, `released`) and sync untampered sibling records only when `existing.md_sha256 == expected_prev_hash`.
+  2. **Write-Time `[Affected Files]` Canonicalization (`Task 37.2`)**: Added `schema_validator.canonicalize_affected_file_entry` and optional `workspace_root` support in `validate_task_schema`, normalizing in-workspace absolute paths/separators into workspace-relative POSIX paths at `dev_tasks_propose` time while failing fast on `.` / traversal / out-of-workspace paths and keeping non-editable overwrite checks intact.
+  3. **Reconcile, Hook & Audit-Gate Path Alignment (`Tasks 37.3–37.4`)**: Added `path_guard.canonicalize_whitelist_entries` across `state_machine._verify_scope_reconciliation`, `manifest.reconcile_workspace_against_whitelist`, and `server._extract_task_scoped_files`, plus in-workspace absolute glob relativization in `hooks/file_scope_guard.matches_pattern`.
+
+---
+
 ### ✔️ 2026-10-31 — Dual-Mode AuditGate Alignment, Single-Source Plugin Mounting & Hook Hardening — Graduated (v1.28)
 - **Status**: **✔️ Graduated (v1.28)** — Delivered in roadmap `docs/roadmap/v1.28_dual_mode_audit_gate_and_agy2_single_mount_roadmap.md`.
 - **Delivered Capabilities**:

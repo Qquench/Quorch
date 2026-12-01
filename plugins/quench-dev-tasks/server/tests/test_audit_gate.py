@@ -22,6 +22,7 @@ from state_machine import TaskItem
 from server import (
     _managed_path_matches,
     _freshness_ok,
+    _extract_batch_scoped_files,
     _extract_task_scoped_files,
     _check_audit_gate,
     dev_tasks_propose,
@@ -693,4 +694,47 @@ def test_auto_fallback_inverted_not_explicit_orchestrator(tmp_path):
     res = _check_audit_gate(ws, "task.md", task, cfg)
     assert res["allowed"] is False
     assert res["reason"] in ("log_missing", "no_matching_record")
+
+
+def test_legacy_absolute_paths_trigger_audit_gate_managed_classification(tmp_path):
+    """Legacy tasks with in-workspace absolute [MODIFY] paths canonicalize against workspace_root
+    and trigger managed classification in _check_audit_gate (while out-of-workspace paths are ignored)."""
+    ws, _, cfg = _make_ws(tmp_path, {"on_missing_record": "block"})
+    abs_src = os.path.join(ws, "src", "legacy_handler.py")
+    outside_src = os.path.abspath(os.path.join(ws, "..", "outside_managed.py"))
+
+    # Backward-compatible extraction without workspace_root preserves raw POSIX path
+    task = TaskItem(id="1.1", title="Legacy Abs", status="⬜ 待确认", line_number=1, raw_line="")
+    setattr(task, "affected_files", [f"[MODIFY] {abs_src}", f"[MODIFY] {outside_src}"])
+    raw_extracted = _extract_task_scoped_files(task)
+    assert any(p.endswith("src/legacy_handler.py") for p in raw_extracted)
+
+    # With workspace_root, in-workspace absolute path normalizes to 'src/legacy_handler.py'
+    # and out-of-workspace absolute path is dropped
+    canon_extracted = _extract_task_scoped_files(task, workspace_root=ws)
+    assert canon_extracted == ["src/legacy_handler.py"]
+
+    # _check_audit_gate classifies 'src/legacy_handler.py' under managed_paths ('src/**')
+    res = _check_audit_gate(ws, "task.md", task, cfg)
+    assert res["allowed"] is False
+    assert res["reason"] != "not_managed_scope"
+    assert res["reason"] in ("log_missing", "no_matching_record")
+
+    # _extract_batch_scoped_files also canonicalizes against workspace_root
+    batch_md = os.path.join(ws, "docs", "dev_tasks", "legacy_batch.md")
+    with open(batch_md, "w", encoding="utf-8") as f:
+        f.write(
+            f"### 任务 1.1 ⬜ 待确认 — Legacy\n\n"
+            f"#### 【涉及文件】\n```\n[MODIFY] {abs_src}\n```\n"
+        )
+    batch_task = TaskItem(id="1.1", title="Legacy", status="⬜ 待确认", line_number=1, raw_line="")
+    assert _extract_batch_scoped_files(batch_md, [batch_task], workspace_root=ws) == ["src/legacy_handler.py"]
+
+    # Out-of-workspace path alone must not match managed_paths
+    outside_only_task = TaskItem(id="1.2", title="Outside", status="⬜ 待确认", line_number=1, raw_line="")
+    setattr(outside_only_task, "affected_files", [f"[MODIFY] {outside_src}"])
+    assert _extract_task_scoped_files(outside_only_task, workspace_root=ws) == []
+    res_out = _check_audit_gate(ws, "task.md", outside_only_task, cfg)
+    assert res_out["allowed"] is True
+    assert res_out["reason"] == "not_managed_scope"
 

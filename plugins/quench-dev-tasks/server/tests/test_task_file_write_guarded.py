@@ -50,8 +50,15 @@ from path_guard import PathTraversalError
 from tool_surface_constants import TOOL_COUNT, EXPECTED_TOOL_NAMES
 from hooks.file_scope_guard import check_task_status_guard
 from server import (
+    dev_tasks_checkout,
+    dev_tasks_confirm,
     dev_tasks_propose,
     dev_tasks_refine_spec,
+)
+from manifest import (
+    FencedTokenError,
+    compute_normalized_md_hash,
+    load_manifest,
 )
 
 
@@ -689,3 +696,129 @@ def test_overwrite_preserves_rework_status_and_rejects_disk_duplicates(mock_work
     )
     with pytest.raises(DuplicateTaskIdError):
         write_task_file_guarded(ws, "2026-10-20_dup_disk.md", [SAMPLE_VALID_TASK_1], mode="overwrite")
+
+
+def test_multitask_append_and_overwrite_syncs_untampered_sibling_without_laundering_tamper(mock_workspace):
+    """Multi-task file: appending/overwriting 1.2 syncs untampered 1.1 hash while prior tamper on 1.1 is not laundered."""
+    ws = mock_workspace
+    task_file = "2026-12-01_multitask_sync.md"
+    abs_path = os.path.join(ws, "docs", "dev_tasks", task_file)
+
+    # 1. Propose 1.1, confirm, checkout & reclaim to establish generation=1 on 1.1
+    dev_tasks_propose(ws, task_file, [SAMPLE_VALID_TASK_1], mode="append")
+    dev_tasks_confirm(ws, task_file, ["1.1"], action="confirm")
+    chk_1_1 = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert chk_1_1["generation"] == 1
+    from manifest import release_lease
+    assert release_lease(ws, task_id="2026-12-01_multitask_sync::1.1", holder_token=chk_1_1["holder_token"], generation=1)
+    from state_machine import transition_task
+    transition_task(abs_path, "1.1", STATUS_CONFIRMED, workspace_root=ws)
+
+    # 2. Append 1.2 -> untampered 1.1 sibling hash MUST sync to the new file hash
+    write_task_file_guarded(ws, task_file, [SAMPLE_VALID_TASK_2], mode="append")
+    expected_hash = compute_normalized_md_hash(Path(abs_path).read_text(encoding="utf-8"))
+    m1 = load_manifest(ws)
+    assert m1.records["2026-12-01_multitask_sync::1.1"].md_sha256 == expected_hash
+    assert m1.records["2026-12-01_multitask_sync::1.2"].md_sha256 == expected_hash
+
+    # Checkout 1.1 succeeds (generation=2) without FencedTokenError
+    chk_1_1_again = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert chk_1_1_again["generation"] == 2
+    assert release_lease(ws, task_id="2026-12-01_multitask_sync::1.1", holder_token=chk_1_1_again["holder_token"], generation=2)
+    transition_task(abs_path, "1.1", STATUS_CONFIRMED, workspace_root=ws)
+
+    # 3. Simulate prior out-of-band manual tamper on 1.1 in Markdown
+    raw_text = Path(abs_path).read_text(encoding="utf-8")
+    tampered_text = raw_text.replace("根因目标说明。", "未授权手工篡改根因。")
+    Path(abs_path).write_text(tampered_text, encoding="utf-8")
+
+    # Overwrite 1.2 (while keeping untouched confirmed 1.1 verbatim)
+    t1_confirmed_verbatim = dict(SAMPLE_VALID_TASK_1, status=STATUS_CONFIRMED, root_cause_and_goal="未授权手工篡改根因。")
+    t2_updated = dict(SAMPLE_VALID_TASK_2, root_cause_and_goal="更新 1.2 目标。")
+    res_over = write_task_file_guarded(ws, task_file, [t1_confirmed_verbatim, t2_updated], mode="overwrite")
+    assert res_over["ok"] is True
+
+    # 1.2 hash is synced, while tampered 1.1 hash is NOT laundered and checkout fails with FencedTokenError
+    new_hash = compute_normalized_md_hash(Path(abs_path).read_text(encoding="utf-8"))
+    m2 = load_manifest(ws)
+    assert m2.records["2026-12-01_multitask_sync::1.2"].md_sha256 == new_hash
+    assert m2.records["2026-12-01_multitask_sync::1.1"].md_sha256 != new_hash
+    from manifest import commit_lease
+    with pytest.raises(FencedTokenError, match="hash mismatch"):
+        commit_lease(ws, task_id="1.1", holder_token="tok_tamper", expected_generation=2, md_path=abs_path)
+    chk_fail = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert "error" in chk_fail
+    assert "hash mismatch" in chk_fail["error"]
+
+
+def test_write_task_file_canonicalizes_paths_and_preserves_legacy_non_editable(mock_workspace):
+    """Write-time canonicalization normalizes in-workspace absolute/mixed paths, fails fast on traversal,
+    does not mutate caller dicts on failure, and preserves untouched legacy non-editable absolute-path blocks."""
+    ws = mock_workspace
+    task_file = "2026-12-01_path_canon.md"
+    abs_path = os.path.join(ws, "docs", "dev_tasks", task_file)
+
+    in_ws_abs_1 = os.path.join(ws, "src", "app.py")
+    in_ws_abs_old = os.path.join(ws, "src", "old_name.py").replace("\\", "/")
+    in_ws_abs_new = os.path.join(ws, "src", "new_name.py")
+    in_ws_glob = os.path.join(ws, "tests", "*.py")
+
+    task_with_abs = {
+        "id": "1.1",
+        "title": "路径规范化写入",
+        "status": STATUS_PENDING,
+        "affected_files": [
+            f"- `[MODIFY] {in_ws_abs_1}` (entry)",
+            f"[RENAME] {in_ws_abs_old} -> {in_ws_abs_new}",
+            f"[NEW] {in_ws_glob}",
+        ],
+        "root_cause_and_goal": "规范化写入。",
+        "type_contracts": "无",
+        "steps": ["1. 第一步", "2. 第二步"],
+        "defensive_checks": ["- 检查"],
+        "dod_commands": ["pytest"],
+    }
+    res = write_task_file_guarded(ws, task_file, [task_with_abs], mode="append")
+    assert res["ok"] is True
+    written_text = Path(abs_path).read_text(encoding="utf-8")
+    assert "[MODIFY] src/app.py (entry)" in written_text
+    assert "[RENAME] src/old_name.py -> src/new_name.py" in written_text
+    assert "[NEW] tests/*.py" in written_text
+    # Caller dict is not mutated unexpectedly
+    assert in_ws_abs_1 in task_with_abs["affected_files"][0]
+
+    # Out-of-workspace, traversal, and '.' fail fast at propose/write time
+    outside_abs = os.path.abspath(os.path.join(ws, "..", "outside.py"))
+    for bad_entry in [f"[MODIFY] {outside_abs}", "[MODIFY] ../escape.py", "[MODIFY] ."]:
+        bad_task = dict(SAMPLE_VALID_TASK_2, affected_files=[bad_entry])
+        orig_af = list(bad_task["affected_files"])
+        with pytest.raises(ValueError):
+            write_task_file_guarded(ws, task_file, [bad_task], mode="append")
+        assert bad_task["affected_files"] == orig_af
+
+    # Overwrite on a file containing an untouched legacy non-editable task with an absolute path must succeed
+    legacy_file = "2026-12-01_legacy_non_editable.md"
+    legacy_abs_path = os.path.join(ws, "docs", "dev_tasks", legacy_file)
+    legacy_target = os.path.join(ws, "legacy", "module.py")
+    legacy_task_1 = {
+        "id": "1.1",
+        "title": "遗留已完成任务",
+        "status": STATUS_COMPLETED,
+        "affected_files": [f"[MODIFY] {legacy_target}"],
+        "root_cause_and_goal": "遗留任务。",
+        "type_contracts": "无",
+        "steps": ["1. 已完成"],
+        "defensive_checks": ["无"],
+        "dod_commands": ["pytest"],
+    }
+    from task_writer import _render_task_markdown
+    Path(legacy_abs_path).write_text(
+        "# Legacy\n\n" + _render_task_markdown(legacy_task_1),
+        encoding="utf-8",
+    )
+    new_task_2 = dict(SAMPLE_VALID_TASK_2, affected_files=[f"[NEW] {os.path.join(ws, 'src', 'fresh.py')}"])
+    over_res = write_task_file_guarded(ws, legacy_file, [legacy_task_1, new_task_2], mode="overwrite")
+    assert over_res["ok"] is True
+    over_text = Path(legacy_abs_path).read_text(encoding="utf-8")
+    assert f"[MODIFY] {legacy_target}" in over_text
+    assert "[NEW] src/fresh.py" in over_text

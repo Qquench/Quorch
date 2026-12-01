@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
 
+import asyncio
 import os
 import shutil
 import tempfile
@@ -19,13 +20,16 @@ from manifest import (
     commit_lease,
     compute_normalized_md_hash,
     load_manifest,
+    register_proposal,
     release_lease,
+    sync_proposal_hashes,
 )
 from server import (
     dev_tasks_checkout,
     dev_tasks_complete,
     dev_tasks_confirm,
     dev_tasks_propose,
+    dev_tasks_reclaim,
 )
 
 
@@ -414,3 +418,144 @@ def test_server_checkout_complete_lease_integration(mock_workspace):
     m_after = load_manifest(ws)
     assert m_after.records[key].released is True
     assert m_after.records[key].generation == 1
+
+
+def test_reclaim_revoke_overwrite_and_upsert_checkout_sync(mock_workspace):
+    """(a) reclaim -> revoke -> propose(overwrite/upsert) -> confirm -> checkout succeeds without FencedTokenError;
+    (b) out-of-band manual edit still raises FencedTokenError on checkout."""
+    ws = mock_workspace
+    task_file = "2026-12-01_recovery.md"
+    tasks = [
+        {
+            "id": "1.1",
+            "title": "初始任务",
+            "affected_files": ["[MODIFY] src/app.py"],
+            "root_cause_and_goal": "初始目标",
+            "type_contracts": "def run(): ...",
+            "steps": ["1. 实施"],
+            "defensive_checks": ["检查空值"],
+            "dod_commands": ["pytest"],
+        }
+    ]
+    dev_tasks_propose(ws, task_file, tasks, mode="append")
+    dev_tasks_confirm(ws, task_file, ["1.1"], action="confirm")
+    chk1 = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert chk1["generation"] == 1
+
+    # Reclaim -> revoke -> overwrite
+    rec_res = asyncio.run(
+        dev_tasks_reclaim(
+            ws,
+            task_id="2026-12-01_recovery::1.1",
+            expected_generation=1,
+            expected_holder_token=chk1["holder_token"],
+            force=True,
+        )
+    )
+    assert rec_res["status"] == "reclaimed"
+
+    rev_res = dev_tasks_confirm(ws, task_file, ["1.1"], action="revoke")
+    assert any(item["id"] == "1.1" for item in rev_res["updated"])
+
+    updated_overwrite = [dict(tasks[0], root_cause_and_goal="覆盖修订目标")]
+    prop_over = dev_tasks_propose(ws, task_file, updated_overwrite, mode="overwrite")
+    assert prop_over["created"] is True
+
+    dev_tasks_confirm(ws, task_file, ["1.1"], action="confirm")
+    chk2 = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert chk2["generation"] == 3
+
+    # Reclaim -> revoke -> upsert
+    rec_res2 = asyncio.run(
+        dev_tasks_reclaim(
+            ws,
+            task_id="2026-12-01_recovery::1.1",
+            expected_generation=3,
+            expected_holder_token=chk2["holder_token"],
+            force=True,
+        )
+    )
+    assert rec_res2["status"] == "reclaimed"
+    dev_tasks_confirm(ws, task_file, ["1.1"], action="revoke")
+
+    updated_upsert = [dict(tasks[0], root_cause_and_goal="Upsert 修订目标")]
+    prop_ups = dev_tasks_propose(ws, task_file, updated_upsert, mode="upsert")
+    assert prop_ups["created"] is True
+
+    dev_tasks_confirm(ws, task_file, ["1.1"], action="confirm")
+    chk3 = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert chk3["generation"] == 5
+
+    # (b) Out-of-band manual edit still triggers FencedTokenError on commit_lease / error on checkout
+    asyncio.run(
+        dev_tasks_reclaim(
+            ws,
+            task_id="2026-12-01_recovery::1.1",
+            expected_generation=5,
+            expected_holder_token=chk3["holder_token"],
+            force=True,
+        )
+    )
+    md_path = os.path.join(ws, "docs", "dev_tasks", task_file)
+    with open(md_path, "r", encoding="utf-8") as f:
+        text = f.read()
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(text.replace("Upsert 修订目标", "未授权手工篡改"))
+
+    with pytest.raises(FencedTokenError, match="hash mismatch"):
+        commit_lease(ws, task_id="1.1", holder_token="tok_tamper", expected_generation=6, md_path=md_path)
+    chk_tampered = dev_tasks_checkout(ws, task_file=task_file, task_id="1.1")
+    assert "error" in chk_tampered
+    assert "hash mismatch" in chk_tampered["error"]
+
+
+def test_sync_proposal_hashes_does_not_launder_tampered_sibling(mock_workspace):
+    """sync_proposal_hashes updates untampered siblings matching expected_prev_hash and skips tampered ones."""
+    ws = mock_workspace
+    md_dir = os.path.join(ws, "docs", "dev_tasks")
+    os.makedirs(md_dir, exist_ok=True)
+    md_path = os.path.join(md_dir, "2026-12-01_siblings.md")
+
+    orig_text = "### 任务 1.1 ✅ 已确认 — A\n\n### 任务 1.2 ⬜ 待确认 — B\n"
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(orig_text)
+
+    orig_hash = compute_normalized_md_hash(orig_text)
+    register_proposal(ws, task_id="1.1", md_path=md_path)
+    register_proposal(ws, task_id="1.2", md_path=md_path)
+
+    # Simulate out-of-band tamper recorded as stale/different hash on 1.1
+    m = load_manifest(ws)
+    tampered_rec = TaskRecord(
+        task_id="2026-12-01_siblings::1.1",
+        md_sha256="0" * 64,
+        generation=2,
+        holder_token="tok_old",
+        last_heartbeat_monotonic_ns=123,
+        last_heartbeat_wall_utc="2026-12-01T00:00:00Z",
+        git_head_sha="",
+        git_index_mtime=0.0,
+        released=True,
+    )
+    m.records["2026-12-01_siblings::1.1"] = tampered_rec
+    atomic_replace_manifest(ws, m)
+
+    # Rewrite file via controlled update of 1.2
+    new_text = "### 任务 1.1 ✅ 已确认 — A\n\n### 任务 1.2 ⬜ 待确认 — B2\n"
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(new_text)
+
+    new_hash = sync_proposal_hashes(
+        ws,
+        md_path=md_path,
+        task_ids=["1.2"],
+        expected_prev_hash=orig_hash,
+        sibling_task_ids=["1.1"],
+    )
+    m_after = load_manifest(ws)
+    assert m_after.records["2026-12-01_siblings::1.2"].md_sha256 == new_hash
+    # Tampered sibling 1.1 MUST NOT be laundered
+    assert m_after.records["2026-12-01_siblings::1.1"].md_sha256 == "0" * 64
+    assert m_after.records["2026-12-01_siblings::1.1"].generation == 2
+    assert m_after.records["2026-12-01_siblings::1.1"].holder_token == "tok_old"
+    assert m_after.records["2026-12-01_siblings::1.1"].released is True

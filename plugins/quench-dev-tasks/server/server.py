@@ -72,6 +72,7 @@ from reporting import append_changelog_entry, render_handoff_card
 from path_guard import (
     to_workspace_relative_path,
     PathTraversalError,
+    canonicalize_whitelist_entries,
     is_within_whitelist,
     sanitize_workspace_path,
 )
@@ -1143,7 +1144,7 @@ def _freshness_ok(now: datetime, record_ts: datetime, policy: AuditGatePolicy) -
         return False, "stale"
 
 
-def _extract_task_scoped_files(task: Any) -> list[str]:
+def _extract_task_scoped_files(task: Any, workspace_root: Optional[str] = None) -> list[str]:
     """剥离 [MODIFY]/[NEW]/[DELETE] 标注符与反引号，提取纯净 POSIX 路径。"""
     raw_items: list[str] = []
     if isinstance(task, dict):
@@ -1170,7 +1171,7 @@ def _extract_task_scoped_files(task: Any) -> list[str]:
         if not s or s.startswith("```"):
             continue
         # 剥除前导列表符号 (- , * , + ) 与操作标记
-        s = re.sub(r"^[\s\-\*\+\d\.\>\#]+\s*", "", s).strip()
+        s = re.sub(r"^(?:[-*+]\s+|\d+\.\s+|>\s+|#+\s+)", "", s).strip()
         s = re.sub(r"^\[\s*(?:MODIFY|NEW|DELETE|RENAME)\s*\]\s*", "", s, flags=re.IGNORECASE).strip()
         # 剥除反引号与引号
         s = s.strip("`'\" ").strip()
@@ -1180,17 +1181,29 @@ def _extract_task_scoped_files(task: Any) -> list[str]:
             s = m_link.group(1).strip()
         s = s.split("（")[0].split("(")[0].strip()
         s = s.strip("`'\" ").strip()
-        if s.startswith("file:///"):
-            s = s[8:].lstrip("/\\")
-        if s:
-            posix_path = s.replace("\\", "/")
-            while posix_path.startswith("./"):
-                posix_path = posix_path[2:]
-            result.append(posix_path)
+        if not s:
+            continue
+        parts = re.split(r"\s*(?:->|➔)\s*", s) if ("->" in s or "➔" in s) else [s]
+        for part in parts:
+            part = part.strip("`'\" ").strip()
+            if part.startswith("file:///"):
+                part = part[8:].lstrip("/\\")
+            if part:
+                posix_path = part.replace("\\", "/")
+                while posix_path.startswith("./"):
+                    posix_path = posix_path[2:]
+                if posix_path:
+                    result.append(posix_path)
+    if workspace_root:
+        return canonicalize_whitelist_entries(result, base_dir=workspace_root)
     return result
 
 
-def _extract_batch_scoped_files(filepath: str, tasks: Sequence[Any]) -> list[str]:
+def _extract_batch_scoped_files(
+    filepath: str,
+    tasks: Sequence[Any],
+    workspace_root: Optional[str] = None,
+) -> list[str]:
     """从任务单 Markdown 文件中提取并去重该批次全部任务涉及的文件列表。"""
     if not filepath or not os.path.isfile(filepath):
         return []
@@ -1203,7 +1216,7 @@ def _extract_batch_scoped_files(filepath: str, tasks: Sequence[Any]) -> list[str
 
     batch_files: list[str] = []
     for pt in tasks:
-        scoped = _extract_task_scoped_files(pt)
+        scoped = _extract_task_scoped_files(pt, workspace_root=workspace_root)
         if not scoped and content:
             tid = str(getattr(pt, "id", pt.get("id", "") if isinstance(pt, dict) else pt))
             try:
@@ -1216,7 +1229,7 @@ def _extract_batch_scoped_files(filepath: str, tasks: Sequence[Any]) -> list[str
                     )
                     if m:
                         raw_wl = [line for line in m.group(1).splitlines() if line.strip()]
-                scoped = _extract_task_scoped_files({"affected_files": raw_wl})
+                scoped = _extract_task_scoped_files({"affected_files": raw_wl}, workspace_root=workspace_root)
             except Exception:
                 scoped = []
         for f in scoped:
@@ -1339,7 +1352,7 @@ def _check_audit_gate(
             managed_paths = []
             if hasattr(config, "governance_scope") and isinstance(config.governance_scope, dict):
                 managed_paths = config.governance_scope.get("managed_paths", [])
-            task_scoped_files = _extract_task_scoped_files(task)
+            task_scoped_files = _extract_task_scoped_files(task, workspace_root=workspace_root)
             if not task_scoped_files:
                 try:
                     tf_abs = _resolve_task_file_path(workspace_root, task_file) if "_resolve_task_file_path" in globals() else os.path.join(workspace_root, task_file)
@@ -1351,7 +1364,7 @@ def _check_audit_gate(
                         with open(tf_abs, "r", encoding="utf-8") as f:
                             c = f.read()
                         raw_wl = extract_task_whitelist(c, str(getattr(task, "id", "")))
-                        task_scoped_files = _extract_task_scoped_files({"affected_files": raw_wl})
+                        task_scoped_files = _extract_task_scoped_files({"affected_files": raw_wl}, workspace_root=workspace_root)
                     except Exception as e:
                         _logger.warning("Failed to extract task whitelist in _check_audit_gate: %s", e)
 
@@ -1742,7 +1755,7 @@ def _inject_harness_next_action(
                         task_states.append(
                             TaskStateSnapshot(task_id=str(pt.id), status=pt.status, title=pt.title)
                         )
-                    curr_batch_files = _extract_batch_scoped_files(tf_abs, tasks)
+                    curr_batch_files = _extract_batch_scoped_files(tf_abs, tasks, workspace_root=workspace_root)
                 except Exception as e:
                     _logger.warning("Failed to parse task file in _inject_harness_next_action: %s", e)
 
@@ -1758,7 +1771,7 @@ def _inject_harness_next_action(
                     if archived_mds:
                         archived_mds.sort(key=os.path.getmtime, reverse=True)
                         prev_tasks = parse_task_file(archived_mds[0])
-                        prev_batch_files = _extract_batch_scoped_files(archived_mds[0], prev_tasks)
+                        prev_batch_files = _extract_batch_scoped_files(archived_mds[0], prev_tasks, workspace_root=workspace_root)
             except Exception:
                 pass
 

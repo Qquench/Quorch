@@ -426,3 +426,29 @@ def test_code_explorer_drive_relative_and_grep_symlink_sandbox(tmp_path: Path):
         paths = {m.rel_path for m in res.matches}
         assert paths == {"safe.py"}
 
+
+def test_file_scope_guard_in_workspace_abs_glob_and_outside_rejection(tmp_path: Path):
+    """In-workspace absolute glob patterns relativize against workspace_root, out-of-workspace absolute patterns are rejected,
+    and external **/brain/**/*.md continues matching."""
+    ws_dir = tmp_path / "ws"
+    ws_dir.mkdir()
+    ws = str(ws_dir)
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+
+    # In-workspace absolute glob pattern matches relative and absolute targets inside workspace
+    abs_glob = str(ws_dir / "src" / "**" / "*.py")
+    assert matches_pattern("src/core/app.py", abs_glob, ws) is True
+    assert matches_pattern(str(ws_dir / "src" / "core" / "app.py"), abs_glob, ws) is True
+    assert matches_pattern("docs/guide.md", abs_glob, ws) is False
+
+    # Out-of-workspace absolute pattern never matches workspace files (or external files)
+    outside_glob = str(outside_dir / "*.py")
+    assert matches_pattern("src/app.py", outside_glob, ws) is False
+    assert matches_pattern(str(ws_dir / "src" / "app.py"), outside_glob, ws) is False
+    assert matches_pattern(str(outside_dir / "evil.py"), outside_glob, ws) is False
+
+    # External brain artifact matching via **/brain/**/*.md remains intact
+    brain_file = str(outside_dir / "brain" / "conv-abc" / "plan.md")
+    assert matches_pattern(brain_file, "**/brain/**/*.md", ws) is True
+

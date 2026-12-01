@@ -10,9 +10,9 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Literal, NamedTuple, Union
+from typing import Any, Dict, List, Literal, NamedTuple, Optional, Union
 
-from path_guard import sanitize_workspace_path, PathTraversalError
+from path_guard import canonicalize_path, sanitize_workspace_path, PathTraversalError
 
 REQUIRED_FIELDS = [
     "affected_files",
@@ -171,7 +171,80 @@ def _parse_task_markdown_sections(text: str) -> Dict[str, Any]:
     return result
 
 
-def validate_task_schema(task: Dict[str, Any]) -> ValidationResult:
+def _strip_affected_entry_boilerplate(raw_entry: str) -> str:
+    """Strip optional markdown list markers and wrapping backticks/quotes without mangling '.' or '..'."""
+    s = raw_entry.strip()
+    s = re.sub(r"^(?:[-*+]\s+|\d+\.\s+|>\s+)", "", s).strip()
+    return s.strip("`'\" ")
+
+
+def canonicalize_affected_file_entry(entry: str, workspace_root: str) -> str:
+    """Canonicalize a single [Affected Files] entry into a workspace-relative POSIX path.
+
+    Preserves optional [MODIFY|NEW|DELETE|RENAME] tags, arrow syntax ('->' or '➔'),
+    glob patterns, and trailing parenthetical notes while rejecting out-of-workspace
+    paths, traversal vectors, and workspace root '.' itself.
+    """
+    if not isinstance(entry, str) or not entry.strip():
+        raise ValueError("affected_files entry cannot be empty or non-string")
+
+    s = _strip_affected_entry_boilerplate(entry)
+    if not s:
+        raise ValueError(f"affected_files entry is empty after normalization: {entry!r}")
+
+    m_tag = re.match(r"^\[(MODIFY|NEW|DELETE|RENAME)\]\s*(.*)$", s, re.IGNORECASE)
+    if m_tag:
+        prefix = f"[{m_tag.group(1).upper()}]"
+        rest = m_tag.group(2).strip()
+        if not rest:
+            raise ValueError(f"Field 'affected_files' entry {s!r} is missing a file path after {prefix}")
+    else:
+        prefix = ""
+        rest = s
+
+    m_note = re.match(r"^(.*?)\s+(\([^()]*\))$", rest)
+    if m_note and m_note.group(1).strip():
+        body = m_note.group(1).strip()
+        note = " " + m_note.group(2).strip()
+    else:
+        body = rest
+        note = ""
+
+    def _canon_segment(raw_seg: str) -> str:
+        seg = raw_seg.strip().strip("`'\" ")
+        if not seg:
+            raise ValueError(f"Empty path segment in affected_files entry: {entry!r}")
+        try:
+            rel = canonicalize_path(seg, base_dir=workspace_root)
+        except PathTraversalError as pte:
+            raise PathTraversalError(
+                f"Path {seg!r} in affected_files escapes or is invalid for workspace_root: {pte}"
+            ) from pte
+        if rel == ".":
+            raise PathTraversalError(
+                f"Path {seg!r} in affected_files cannot resolve to workspace root '.'"
+            )
+        return rel
+
+    if prefix == "[RENAME]" or "->" in body or "➔" in body:
+        arrow = "➔" if "➔" in body else "->"
+        parts = re.split(r"\s*(?:->|➔)\s*", body)
+        if len(parts) != 2 or not parts[0].strip() or not parts[1].strip():
+            raise ValueError(
+                f"Invalid [RENAME] affected_files entry (expected 'old -> new'): {entry!r}"
+            )
+        canon_body = f"{_canon_segment(parts[0])} {arrow} {_canon_segment(parts[1])}"
+    else:
+        canon_body = _canon_segment(body)
+
+    return f"{prefix} {canon_body}{note}" if prefix else f"{canon_body}{note}"
+
+
+def validate_task_schema(
+    task: Dict[str, Any],
+    *,
+    workspace_root: Optional[str] = None,
+) -> ValidationResult:
     """Validate completeness and quality of the six core fields for a single task. / 校验单条任务数据的六大字段完整性与内容质量。"""
     errors: List[str] = []
     warnings: List[str] = []
@@ -197,6 +270,7 @@ def validate_task_schema(task: Dict[str, Any]) -> ValidationResult:
             errors.append("Field 'affected_files' must be a non-empty file list / 字段 'affected_files' 必须是非空文件列表")
         else:
             modify_count = 0
+            normalized_affected: List[str] = []
             for item in affected:
                 if not isinstance(item, str):
                     errors.append(f"Field 'affected_files' contains non-string element: {item} / affected_files 包含非字符串元素: {item}")
@@ -204,7 +278,7 @@ def validate_task_schema(task: Dict[str, Any]) -> ValidationResult:
                 if not item.strip():
                     errors.append("Field 'affected_files' contains empty or whitespace-only entry / 字段 'affected_files' 包含空或纯空白条目")
                     continue
-                s_item = re.sub(r"^[\s\-\*\+\d\.\>\#]+\s*", "", item).strip().strip("`'\" ")
+                s_item = _strip_affected_entry_boilerplate(item)
                 if not s_item:
                     errors.append(f"Field 'affected_files' contains empty file entry: {item!r} / affected_files 包含空文件条目: {item!r}")
                     continue
@@ -212,12 +286,28 @@ def validate_task_schema(task: Dict[str, Any]) -> ValidationResult:
                 if m_tag and not m_tag.group(2).strip():
                     errors.append(f"Field 'affected_files' entry '{s_item}' is missing a file path after tag / 文件项 '{s_item}' 缺少文件路径")
                     continue
-                if not any(s_item.startswith(prefix) for prefix in VALID_AFFECTED_PREFIXES):
+
+                if workspace_root is not None:
+                    try:
+                        canon_item = canonicalize_affected_file_entry(item, workspace_root)
+                    except (PathTraversalError, ValueError) as exc:
+                        errors.append(f"Invalid 'affected_files' path {item!r}: {exc}")
+                        normalized_affected.append(item)
+                        continue
+                    normalized_affected.append(canon_item)
+                    check_item = canon_item
+                else:
+                    check_item = s_item
+
+                if not any(check_item.startswith(prefix) for prefix in VALID_AFFECTED_PREFIXES):
                     warnings.append(
-                        f"File item '{s_item}' does not use recommended prefixes [MODIFY]/[NEW]/[DELETE]/[RENAME] / 文件项 '{s_item}' 未使用推荐的操作标记 [MODIFY]/[NEW]/[DELETE]/[RENAME]"
+                        f"File item '{check_item}' does not use recommended prefixes [MODIFY]/[NEW]/[DELETE]/[RENAME] / 文件项 '{check_item}' 未使用推荐的操作标记 [MODIFY]/[NEW]/[DELETE]/[RENAME]"
                     )
-                if s_item.startswith("[MODIFY]"):
+                if check_item.startswith("[MODIFY]"):
                     modify_count += 1
+
+            if workspace_root is not None and normalized_affected:
+                task["affected_files"] = normalized_affected
 
             if modify_count > 3:
                 warnings.append(

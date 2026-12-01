@@ -510,3 +510,58 @@ def test_wildcard_glob_matching(tmp_path):
     assert is_within_whitelist("scripts/sub/test.py", whitelist) is False
     assert is_within_whitelist("other/foo.py", whitelist) is False
 
+
+def test_reconciliation_legacy_absolute_and_mixed_paths(workspace_with_baseline):
+    """Legacy task files with in-workspace absolute/mixed/./backtick paths reconcile cleanly,
+    while out-of-workspace absolute paths remain denied (verdict='deny')."""
+    ws, _, snapshot = workspace_with_baseline
+
+    # Modify src/app.py (whitelisted via legacy absolute path in task file)
+    (ws / "src" / "app.py").write_text("print('legacy abs edit')", encoding="utf-8")
+
+    abs_app_win = str(ws / "src" / "app.py")
+    abs_app_posix = abs_app_win.replace("\\", "/")
+    outside_abs = str((ws.parent / "outside_secret.py").resolve())
+
+    # 1. Direct reconcile_workspace_against_whitelist with in-workspace absolute path -> allow
+    rep_ok = reconcile_workspace_against_whitelist(
+        workspace_root=str(ws),
+        snapshot=snapshot,
+        whitelist_paths=[abs_app_win, "./src\\app.py"],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert rep_ok.verdict == "allow"
+
+    # 2. Out-of-workspace absolute path in whitelist -> dropped, so helper.py edit is denied
+    (ws / "src" / "helper.py").write_text("def rogue(): pass", encoding="utf-8")
+    rep_deny = reconcile_workspace_against_whitelist(
+        workspace_root=str(ws),
+        snapshot=snapshot,
+        whitelist_paths=[abs_app_posix, outside_abs, "."],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert rep_deny.verdict == "deny"
+    assert "src/helper.py" in rep_deny.violating_files
+
+    # Revert helper.py and verify transition_task(..., STATUS_COMPLETED) with legacy task markdown
+    (ws / "src" / "helper.py").write_text("def help(): pass", encoding="utf-8")
+    legacy_task_file = ws / "docs" / "dev_tasks" / "2026-12-01_legacy_task.md"
+    legacy_task_file.write_text(
+        f"""# Legacy Task
+### 任务 1.1 🔨 执行中 — Legacy Abs Path Task
+#### 【涉及文件】
+```
+- `[MODIFY] {abs_app_win}`
+- `[MODIFY] {outside_abs}`
+```
+""",
+        encoding="utf-8",
+    )
+    updated = transition_task(
+        filepath=str(legacy_task_file),
+        task_id="1.1",
+        new_status=STATUS_COMPLETED,
+        workspace_root=str(ws),
+    )
+    assert updated.status == STATUS_COMPLETED
+

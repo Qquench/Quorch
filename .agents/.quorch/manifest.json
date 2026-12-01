@@ -2112,6 +2112,50 @@
       "git_head_sha": "ab5f6b5a704d85323311823b3598e39801d2272a",
       "git_index_mtime": 1795697026.2731576,
       "released": true
+    },
+    "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.1": {
+      "task_id": "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.1",
+      "md_sha256": "4e8c9d3109d4bf75566b9a178ed97c639e87edc459472d1838dc54bc4e6f8054",
+      "generation": 1,
+      "holder_token": "token_1796128139416_10020",
+      "last_heartbeat_monotonic_ns": 726708656000000,
+      "last_heartbeat_wall_utc": "2026-12-01T12:33:50.192750+00:00",
+      "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
+      "git_index_mtime": 1795700340.2949452,
+      "released": true
+    },
+    "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.2": {
+      "task_id": "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.2",
+      "md_sha256": "4e8c9d3109d4bf75566b9a178ed97c639e87edc459472d1838dc54bc4e6f8054",
+      "generation": 1,
+      "holder_token": "token_1796128436478_10020",
+      "last_heartbeat_monotonic_ns": 726870500000000,
+      "last_heartbeat_wall_utc": "2026-12-01T12:36:32.021564+00:00",
+      "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
+      "git_index_mtime": 1795700340.2949452,
+      "released": true
+    },
+    "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.3": {
+      "task_id": "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.3",
+      "md_sha256": "4e8c9d3109d4bf75566b9a178ed97c639e87edc459472d1838dc54bc4e6f8054",
+      "generation": 1,
+      "holder_token": "token_1796128599613_10020",
+      "last_heartbeat_monotonic_ns": 727032750000000,
+      "last_heartbeat_wall_utc": "2026-12-01T12:39:14.285673+00:00",
+      "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
+      "git_index_mtime": 1795700340.2949452,
+      "released": true
+    },
+    "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.4": {
+      "task_id": "2026-12-01_v1_37_overwrite_hash_and_path_canonicalization::37.4",
+      "md_sha256": "4e8c9d3109d4bf75566b9a178ed97c639e87edc459472d1838dc54bc4e6f8054",
+      "generation": 1,
+      "holder_token": "token_1796128763944_10020",
+      "last_heartbeat_monotonic_ns": 727224296000000,
+      "last_heartbeat_wall_utc": "2026-12-01T12:42:25.823166+00:00",
+      "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
+      "git_index_mtime": 1795700340.2949452,
+      "released": true
     }
   }
 }

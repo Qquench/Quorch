@@ -1,5 +1,10 @@
+import os
+import pytest
+
+from path_guard import PathTraversalError
 from schema_validator import (
     _parse_task_markdown_sections,
+    canonicalize_affected_file_entry,
     lint_task_physical_feasibility,
     validate_task_schema,
 )
@@ -117,3 +122,56 @@ def test_lint_physical_feasibility_catches_untagged_traversal(tmp_path):
     res = lint_task_physical_feasibility(str(tmp_path), task)
     assert res.passed is False
     assert any("路径穿越安全违规" in issue.message for issue in res.issues)
+
+
+def test_canonicalize_affected_file_entry_normalizes_and_preserves_syntax(tmp_path):
+    """Canonicalizes in-workspace absolute/mixed paths while preserving prefixes, RENAME arrows, globs, and notes."""
+    ws = str(tmp_path)
+    abs_app = os.path.join(ws, "src", "app.py")
+    assert canonicalize_affected_file_entry(f"- `[MODIFY] {abs_app}` (core handler)", ws) == "[MODIFY] src/app.py (core handler)"
+    assert canonicalize_affected_file_entry(f"{ws}\\src\\*.py", ws) == "src/*.py"
+
+    old_abs = os.path.join(ws, "src", "old_mod.py").replace("\\", "/")
+    new_abs = os.path.join(ws, "src", "new_mod.py")
+    assert canonicalize_affected_file_entry(f"[RENAME] {old_abs} -> {new_abs}", ws) == "[RENAME] src/old_mod.py -> src/new_mod.py"
+    assert canonicalize_affected_file_entry(f"[RENAME] {old_abs} ➔ {new_abs} (move)", ws) == "[RENAME] src/old_mod.py ➔ src/new_mod.py (move)"
+
+
+def test_canonicalize_affected_file_entry_rejects_traversal_and_workspace_root(tmp_path):
+    """Rejects out-of-workspace paths, '../escape', '.', drive-relative, and NTFS ADS."""
+    ws = str(tmp_path)
+    outside = os.path.abspath(os.path.join(ws, "..", "outside_secret.py"))
+
+    for bad in [
+        f"[MODIFY] {outside}",
+        "[MODIFY] ../escape.py",
+        "[MODIFY] .",
+        ".",
+        "[NEW] src/file.py:ads_stream",
+        "[MODIFY] C:relative.py",
+    ]:
+        with pytest.raises((PathTraversalError, ValueError)):
+            canonicalize_affected_file_entry(bad, ws)
+
+
+def test_validate_task_schema_with_workspace_root_canonicalizes_and_rejects(tmp_path):
+    """validate_task_schema(task, workspace_root=...) normalizes valid affected_files and rejects invalid ones."""
+    ws = str(tmp_path)
+    abs_app = os.path.join(ws, "src", "app.py")
+    task = {
+        "title": "绝对路径规范化",
+        "affected_files": [f"[MODIFY] {abs_app}", "[NEW] src\\util.py (helper)"],
+        "root_cause_and_goal": "规范化路径。",
+        "type_contracts": "无",
+        "steps": ["1. 第一步", "2. 第二步"],
+        "defensive_checks": ["- 防御"],
+        "dod_commands": ["pytest"],
+    }
+    res = validate_task_schema(task, workspace_root=ws)
+    assert res.is_valid is True
+    assert task["affected_files"] == ["[MODIFY] src/app.py", "[NEW] src/util.py (helper)"]
+
+    bad_task = dict(task, affected_files=["[MODIFY] ../escape.py", "[MODIFY] ."])
+    bad_res = validate_task_schema(bad_task, workspace_root=ws)
+    assert bad_res.is_valid is False
+    assert len(bad_res.errors) >= 2

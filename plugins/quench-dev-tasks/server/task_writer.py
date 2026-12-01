@@ -45,7 +45,12 @@ from path_guard import (
     PathTraversalError,
 )
 from schema_validator import validate_task_schema
-from manifest import load_manifest, register_proposal
+from manifest import (
+    compute_normalized_md_hash,
+    load_manifest,
+    register_proposal,
+    sync_proposal_hashes,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -399,7 +404,9 @@ def write_task_file_guarded(
             file_exists = os.path.isfile(abs_path)
             if not file_exists:
                 # 文件不存在：初始化新任务单
-                for t in tasks_to_write:
+                validated_tasks: list[dict] = []
+                for raw_t in tasks_to_write:
+                    t = dict(raw_t)
                     tid = str(t.get("id")).strip()
                     st = normalize_status(t.get("status") or STATUS_PENDING)
                     if st not in EDITABLE_STATES:
@@ -407,9 +414,10 @@ def write_task_file_guarded(
                             f"New task '{tid}' has non-editable status '{st}'. "
                             f"Newly proposed tasks must start in EDITABLE_STATES ({sorted(EDITABLE_STATES)})."
                         )
-                    val_res = validate_task_schema(t)
+                    val_res = validate_task_schema(t, workspace_root=workspace_root)
                     if not val_res.is_valid:
                         raise ValueError(f"Task '{tid}' schema validation failed: {val_res.errors}")
+                    validated_tasks.append(t)
 
                 header = [
                     f"# {Path(abs_path).stem} Development Tasks / 开发任务单\n\n",
@@ -423,7 +431,7 @@ def write_task_file_guarded(
                     "---\n\n",
                     "## Task List & Status / 任务清单与状态\n\n",
                 ]
-                rendered_blocks = "".join(_render_task_markdown(t) for t in tasks_to_write)
+                rendered_blocks = "".join(_render_task_markdown(t) for t in validated_tasks)
                 full_content = "".join(header) + rendered_blocks
 
                 dir_name = os.path.dirname(abs_path)
@@ -471,6 +479,7 @@ def write_task_file_guarded(
             has_bom = raw_bytes.startswith(b"\xef\xbb\xbf")
             clean_bytes = raw_bytes[3:] if has_bom else raw_bytes
             orig_text = clean_bytes.decode("utf-8")
+            orig_md_hash = compute_normalized_md_hash(orig_text)
             newline = "\r\n" if "\r\n" in orig_text else "\n"
 
             doc = split_task_document(orig_text)
@@ -504,9 +513,12 @@ def write_task_file_guarded(
             skipped: list[dict] = []
             replaced: dict[str, str] = {}
             appended: list[str] = []
+            editable_or_new_ids: list[str] = []
+            removed_ids: set[str] = set()
 
             if mode == "append":
-                for t in tasks_to_write:
+                for raw_t in tasks_to_write:
+                    t = dict(raw_t)
                     tid = str(t.get("id")).strip()
                     if tid in existing_blocks:
                         raise DuplicateTaskIdError(
@@ -519,15 +531,17 @@ def write_task_file_guarded(
                             f"Newly added task '{tid}' has non-editable status '{st}'. "
                             f"New tasks must start in EDITABLE_STATES ({sorted(EDITABLE_STATES)})."
                         )
-                    val_res = validate_task_schema(t)
+                    val_res = validate_task_schema(t, workspace_root=workspace_root)
                     if not val_res.is_valid:
                         raise ValueError(f"Task '{tid}' schema validation failed: {val_res.errors}")
 
                     appended.append(_render_task_markdown(t))
                     written.append(tid)
+                    editable_or_new_ids.append(tid)
 
             elif mode == "upsert":
-                for t in tasks_to_write:
+                for raw_t in tasks_to_write:
+                    t = dict(raw_t)
                     tid = str(t.get("id")).strip()
                     if tid in existing_blocks:
                         old_st = existing_statuses[tid]
@@ -541,12 +555,13 @@ def write_task_file_guarded(
                                     )
                             else:
                                 t["status"] = old_st
-                            val_res = validate_task_schema(t)
+                            val_res = validate_task_schema(t, workspace_root=workspace_root)
                             if not val_res.is_valid:
                                 raise ValueError(f"Task '{tid}' schema validation failed: {val_res.errors}")
 
                             replaced[tid] = _render_task_markdown(t)
                             written.append(tid)
+                            editable_or_new_ids.append(tid)
                         else:
                             # 命中非可编辑块则进 skipped(reason="non_editable") 且不抛错
                             skipped.append({
@@ -562,12 +577,13 @@ def write_task_file_guarded(
                                 f"Newly added task '{tid}' has non-editable status '{st}'. "
                                 f"New tasks must start in EDITABLE_STATES ({sorted(EDITABLE_STATES)})."
                             )
-                        val_res = validate_task_schema(t)
+                        val_res = validate_task_schema(t, workspace_root=workspace_root)
                         if not val_res.is_valid:
                             raise ValueError(f"Task '{tid}' schema validation failed: {val_res.errors}")
 
                         appended.append(_render_task_markdown(t))
                         written.append(tid)
+                        editable_or_new_ids.append(tid)
 
             elif mode == "overwrite":
                 payload_map = {str(t.get("id")).strip(): t for t in tasks_to_write}
@@ -621,10 +637,11 @@ def write_task_file_guarded(
                         if b.status in EDITABLE_STATES:
                             if "status" not in t:
                                 t["status"] = b.status
-                            val_res = validate_task_schema(t)
+                            val_res = validate_task_schema(t, workspace_root=workspace_root)
                             if not val_res.is_valid:
                                 raise ValueError(f"Task '{b.task_id}' schema validation failed: {val_res.errors}")
                             replaced[b.task_id] = _render_task_markdown(t)
+                            editable_or_new_ids.append(b.task_id)
                         else:
                             # 非可编辑块：原始切片逐字复用
                             replaced[b.task_id] = b.raw_text
@@ -632,14 +649,17 @@ def write_task_file_guarded(
                     else:
                         # 移除已有可编辑任务
                         replaced[b.task_id] = ""
+                        removed_ids.add(b.task_id)
 
-                for tid, t in payload_map.items():
+                for tid, raw_t in payload_map.items():
                     if tid not in existing_blocks:
-                        val_res = validate_task_schema(t)
+                        t = dict(raw_t)
+                        val_res = validate_task_schema(t, workspace_root=workspace_root)
                         if not val_res.is_valid:
                             raise ValueError(f"Task '{tid}' schema validation failed: {val_res.errors}")
                         appended.append(_render_task_markdown(t))
                         written.append(tid)
+                        editable_or_new_ids.append(tid)
 
             # 6. 合成最终文档
             new_text = compose_task_document(doc, replaced=replaced, appended=appended)
@@ -677,11 +697,21 @@ def write_task_file_guarded(
                         pass
 
             try:
-                for tid in written:
-                    if tid not in existing_blocks:
-                        register_proposal(workspace_root, task_id=tid, md_path=abs_path)
+                editable_set = set(editable_or_new_ids)
+                sibling_task_ids = [
+                    b.task_id
+                    for b in doc.blocks
+                    if b.task_id not in editable_set and b.task_id not in removed_ids
+                ]
+                sync_proposal_hashes(
+                    workspace_root,
+                    md_path=abs_path,
+                    task_ids=editable_or_new_ids,
+                    expected_prev_hash=orig_md_hash,
+                    sibling_task_ids=sibling_task_ids,
+                )
             except Exception as exc:
-                logger.warning("Failed to register proposal for '%s': %s", abs_path, exc, exc_info=True)
+                logger.warning("Failed to sync proposal hashes for '%s': %s", abs_path, exc, exc_info=True)
 
             return {
                 "ok": True,

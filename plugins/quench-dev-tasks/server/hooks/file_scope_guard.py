@@ -198,9 +198,29 @@ def matches_pattern(target_file: str, pattern: str, workspace_root: str) -> bool
         is_inside_ws = False
         rel_path = norm_target
 
-    norm_pattern = pattern_str.replace("\\", "/").lower()
-    while norm_pattern.startswith("./"):
-        norm_pattern = norm_pattern[2:]
+    raw_pattern = pattern_str.replace("\\", "/")
+    is_abs_pattern = (
+        os.path.isabs(pattern_str)
+        or raw_pattern.startswith("/")
+        or bool(re.match(r"^[a-zA-Z]:/", raw_pattern))
+    )
+    if is_abs_pattern and workspace_root:
+        real_ws = os.path.realpath(os.path.abspath(workspace_root))
+        real_pat = os.path.realpath(os.path.abspath(pattern_str))
+        try:
+            common = os.path.commonpath([real_ws, real_pat])
+        except ValueError:
+            return False
+        if os.path.normcase(common) != os.path.normcase(real_ws):
+            return False
+        rel_pat = os.path.relpath(real_pat, real_ws).replace("\\", "/").lower()
+        if rel_pat == ".":
+            return False
+        norm_pattern = rel_pat
+    else:
+        norm_pattern = raw_pattern.lower()
+        while norm_pattern.startswith("./"):
+            norm_pattern = norm_pattern[2:]
 
     # 工作区外部路径仅允许 **/ 前缀递归模式（100% 保留 **/brain/** 跨盘匹配）
     if not is_inside_ws and workspace_root:

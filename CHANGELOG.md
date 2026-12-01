@@ -3,6 +3,13 @@
 All notable changes and architectural evolutions of the **Quench Dev-Orchestrator (`quorch`)** project are documented here.
 Unlike real-time specification documents (which reflect only the active design), this changelog tracks historical decisions, problem root causes, and version upgrades.
 
+## [2026-12-01] 2026-12-01_v1_37_overwrite_hash_and_path_canonicalization.md
+
+- **Task 37.1**: Controlled Overwrite Manifest Hash Sync
+- **Task 37.2**: Write-Time Affected Files Path Canonicalization
+- **Task 37.3**: Reconcile-Time Whitelist Path Canonicalization
+- **Task 37.4**: Hook Glob & Audit Gate Path Alignment
+
 ## [2026-11-27] 2026-11-27_ci_tier1_fast_budget_fix.md
 
 - **Task 36.17**: 修复 Windows CI Tier-1 耗时红灯：重型用例归位 Tier-2、无损优化 AST 扫描并收敛 TIER1_HARD_FAIL_S 为 10.0s SSOT

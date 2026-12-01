@@ -212,3 +212,35 @@ def test_canonicalize_path_rejects_win32_drive_relative_ads_trailing_and_reserve
     assert is_within_whitelist("README.md", ["README.md"]) is True
     assert is_within_whitelist("sub/README.md", ["*.md"]) is True
 
+
+def test_canonicalize_whitelist_entries_and_subset_filtering(tmp_path: Path):
+    """In-workspace absolute/mixed/./ paths normalize and deduplicate; '.' and out-of-workspace paths are dropped."""
+    from path_guard import canonicalize_whitelist_entries, check_whitelist_subset
+
+    ws = str(tmp_path)
+    abs_app = os.path.join(ws, "src", "app.py")
+    abs_posix = abs_app.replace("\\", "/")
+    outside = os.path.abspath(os.path.join(ws, "..", "outside.py"))
+
+    raw = [
+        f"./{os.path.join('src', 'app.py')}",
+        abs_app,
+        abs_posix,
+        "- `src\\util.py`",
+        ".",
+        "./",
+        ws,
+        outside,
+        "../escape.py",
+        "src/*.py",
+    ]
+    canon = canonicalize_whitelist_entries(raw, base_dir=ws)
+    assert canon == ["src/app.py", "src/util.py", "src/*.py"]
+
+    # Out-of-workspace and '.' dropped from whitelist so arbitrary workspace files are NOT authorized
+    res = check_whitelist_subset(["src/app.py", "src/util.py"], raw, base_dir=ws)
+    assert res.is_subset is True
+    res_bad = check_whitelist_subset(["other/secret.py"], [".", outside, "../escape.py"], base_dir=ws)
+    assert res_bad.is_subset is False
+    assert "other/secret.py" in res_bad.violating_paths
+
