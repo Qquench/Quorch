@@ -12,9 +12,11 @@ Covers Task 1.2 and Task 1.3:
 from __future__ import annotations
 
 import inspect
+import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import pytest
 
@@ -29,6 +31,7 @@ from manifest import (
     get_baseline_path,
     load_baseline_snapshot,
     reconcile_workspace_against_whitelist,
+    save_baseline_snapshot,
 )
 from path_guard import (
     PathTraversalError,
@@ -564,4 +567,358 @@ def test_reconciliation_legacy_absolute_and_mixed_paths(workspace_with_baseline)
         workspace_root=str(ws),
     )
     assert updated.status == STATUS_COMPLETED
+
+
+def test_capture_baseline_prunes_agents_plugins_by_default(tmp_path):
+    """capture_baseline default-prunes .agents/plugins/** so plugin files never enter fingerprints."""
+    ws = tmp_path / "repo"
+    ws.mkdir()
+    (ws / "src").mkdir()
+    (ws / "src" / "app.py").write_text("print('app')", encoding="utf-8")
+    plugin_dir = ws / ".agents" / "plugins" / "dev_plugin"
+    plugin_dir.mkdir(parents=True)
+    (plugin_dir / "plugin_code.py").write_text("print('plugin')", encoding="utf-8")
+
+    snapshot = capture_baseline(str(ws), task_id="38.2", session_id="sess_prune")
+    assert "src/app.py" in snapshot.fingerprints
+    assert not any(".agents/plugins" in k for k in snapshot.fingerprints)
+    assert not any("plugin_code.py" in k for k in snapshot.fingerprints)
+
+
+def test_reconciliation_escape_files_and_state_machine_diagnostics(tmp_path):
+    """ReconciliationReport.escape_files and ScopeViolationError distinguish escapes vs in-repo violations."""
+    ws = tmp_path / "repo"
+    outside = tmp_path / "outside_other"
+    ws.mkdir()
+    outside.mkdir()
+    (ws / ".agents" / ".quorch" / "baselines").mkdir(parents=True)
+    (ws / "docs" / "dev_tasks").mkdir(parents=True)
+    (ws / "src").mkdir()
+    (ws / "src" / "app.py").write_text("print('ok')", encoding="utf-8")
+    (ws / "src" / "helper.py").write_text("print('orig')", encoding="utf-8")
+    (outside / "secret.py").write_text("secret", encoding="utf-8")
+
+    snapshot = capture_baseline(str(ws), task_id="38.2", session_id="sess_diag")
+
+    # Inject a non-plugin legacy escape key + modify in-repo non-whitelisted helper.py
+    rogue_fps = dict(snapshot.fingerprints)
+    rogue_fps["../outside_other/secret.py"] = FileFingerprint(
+        rel_path="../outside_other/secret.py",
+        size=6,
+        mtime_ns=1,
+        digest="sha256:0000",
+        inode=0,
+    )
+    rogue_snapshot = BaselineSnapshot(
+        schema_version=snapshot.schema_version,
+        task_id=snapshot.task_id,
+        session_id=snapshot.session_id,
+        head_commit=snapshot.head_commit,
+        fingerprints=rogue_fps,
+        created_at_utc=snapshot.created_at_utc,
+        snapshot_digest=snapshot.snapshot_digest,
+    )
+    save_baseline_snapshot(str(ws), rogue_snapshot)
+
+    (ws / "src" / "helper.py").write_text("print('rogue edit')", encoding="utf-8")
+
+    report = reconcile_workspace_against_whitelist(
+        workspace_root=str(ws),
+        snapshot=rogue_snapshot,
+        whitelist_paths=["src/app.py"],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert report.verdict == "deny"
+    assert "../outside_other/secret.py" in report.violating_files
+    assert "src/helper.py" in report.violating_files
+    assert report.escape_files == ("../outside_other/secret.py",)
+
+    task_file = ws / "docs" / "dev_tasks" / "2026-12-02_diag.md"
+    task_file.write_text(
+        """# Task
+### 任务 38.2 🔨 执行中 — Diag Test
+#### 【涉及文件】
+```
+[MODIFY] src/app.py
+```
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(ScopeViolationError) as exc_info:
+        transition_task(
+            filepath=str(task_file),
+            task_id="38.2",
+            new_status=STATUS_COMPLETED,
+            workspace_root=str(ws),
+        )
+    msg = str(exc_info.value)
+    assert "受管目录软链逃逸" in msg
+    assert "仓库内越界改动" in msg
+    assert "../outside_other/secret.py" in msg
+    assert "src/helper.py" in msg
+
+
+def _create_dir_mount(link_path: Path, target_path: Path) -> None:
+    """Create a cross-platform directory junction (Windows) or symlink (POSIX)."""
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        try:
+            import _winapi
+
+            _winapi.CreateJunction(str(target_path), str(link_path))
+            return
+        except (OSError, AttributeError):
+            pass
+        try:
+            subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link_path), str(target_path)],
+                capture_output=True,
+                check=True,
+            )
+            return
+        except Exception:
+            pass
+    try:
+        os.symlink(str(target_path), str(link_path), target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Directory mount/symlink creation unavailable: {exc}")
+
+
+def test_symlinked_plugin_mount_pruned_at_baseline_and_reconcile(tmp_path: Path):
+    """External plugin mount under .agents/plugins is pruned at baseline & exempt across 150+ file edits."""
+    target_repo = tmp_path / "target_repo"
+    plugin_repo = tmp_path / "plugin_repo"
+
+    (target_repo / "src").mkdir(parents=True)
+    (target_repo / "docs" / "dev_tasks").mkdir(parents=True)
+    (target_repo / "src" / "app.py").write_text("print('v1')", encoding="utf-8")
+
+    task_file = target_repo / "docs" / "dev_tasks" / "2026-12-02_t.md"
+    task_file.write_text(
+        """# Task
+### 任务 T2.1 🔨 执行中 — Symlinked Plugin Isolation
+#### 【涉及文件】
+```
+[MODIFY] src/app.py
+```
+""",
+        encoding="utf-8",
+    )
+
+    (plugin_repo / "server").mkdir(parents=True)
+    for i in range(5):
+        (plugin_repo / "server" / f"m_{i}.py").write_text(f"# initial {i}", encoding="utf-8")
+
+    _create_dir_mount(target_repo / ".agents" / "plugins" / "quench-dev-tasks", plugin_repo)
+
+    snapshot = capture_baseline(str(target_repo), task_id="T2.1", session_id="s1")
+    assert "src/app.py" in snapshot.fingerprints
+    assert not any("plugin_repo" in k for k in snapshot.fingerprints)
+    assert not any(k.startswith("..") for k in snapshot.fingerprints)
+    assert not any(".agents/plugins" in k for k in snapshot.fingerprints)
+
+    # Modify, delete, and add 150+ files in external plugin_repo (exceeds max_slow_path_hashes=100)
+    (plugin_repo / "server" / "m_0.py").write_text("# modified", encoding="utf-8")
+    (plugin_repo / "server" / "m_1.py").unlink()
+    for i in range(160):
+        (plugin_repo / "server" / f"extra_{i}.py").write_text(f"# extra {i}", encoding="utf-8")
+
+    # Modify whitelisted target_repo file
+    (target_repo / "src" / "app.py").write_text("print('v2')", encoding="utf-8")
+
+    report = reconcile_workspace_against_whitelist(
+        workspace_root=str(target_repo),
+        snapshot=snapshot,
+        whitelist_paths=["src/app.py"],
+        unmanaged_patterns=[".agents/**", "docs/**", "*.md"],
+        max_slow_path_hashes=100,
+    )
+    assert report.verdict == "allow"
+    assert report.degraded_reason is None
+    assert report.violating_files == ()
+
+    updated = transition_task(
+        filepath=str(task_file),
+        task_id="T2.1",
+        new_status=STATUS_COMPLETED,
+        workspace_root=str(target_repo),
+    )
+    assert updated.status == STATUS_COMPLETED
+
+
+def test_legacy_snapshot_external_plugin_drift_compatibility(tmp_path: Path):
+    """Legacy snapshots with ../plugin_repo/... drift keys pass cleanly, while non-plugin ../other/... denies."""
+    target_repo = tmp_path / "target_repo"
+    plugin_repo = tmp_path / "plugin_repo"
+    other_outside = tmp_path / "other_outside"
+
+    (target_repo / "src").mkdir(parents=True)
+    (target_repo / "src" / "app.py").write_text("print('app')", encoding="utf-8")
+    (plugin_repo / "server").mkdir(parents=True)
+    (plugin_repo / "server" / "manifest.py").write_text("# old", encoding="utf-8")
+    (plugin_repo / "server" / "deleted_old.py").write_text("# to delete", encoding="utf-8")
+    other_outside.mkdir(parents=True)
+    (other_outside / "secret.py").write_text("# secret", encoding="utf-8")
+
+    _create_dir_mount(target_repo / ".agents" / "plugins" / "quench-dev-tasks", plugin_repo)
+
+    base_snap = capture_baseline(str(target_repo), task_id="T2.1", session_id="s_legacy")
+    legacy_fps = dict(base_snap.fingerprints)
+    legacy_fps["../plugin_repo/server/manifest.py"] = FileFingerprint(
+        rel_path="../plugin_repo/server/manifest.py",
+        size=5,
+        mtime_ns=1,
+        digest="sha256:1111",
+        inode=0,
+    )
+    legacy_fps["../plugin_repo/server/deleted_old.py"] = FileFingerprint(
+        rel_path="../plugin_repo/server/deleted_old.py",
+        size=11,
+        mtime_ns=1,
+        digest="sha256:2222",
+        inode=0,
+    )
+    legacy_snapshot = BaselineSnapshot(
+        schema_version=base_snap.schema_version,
+        task_id=base_snap.task_id,
+        session_id=base_snap.session_id,
+        head_commit=base_snap.head_commit,
+        fingerprints=legacy_fps,
+        created_at_utc=base_snap.created_at_utc,
+        snapshot_digest=base_snap.snapshot_digest,
+    )
+
+    # Drift and delete inside external plugin_repo
+    (plugin_repo / "server" / "manifest.py").write_text("# updated plugin", encoding="utf-8")
+    (plugin_repo / "server" / "deleted_old.py").unlink()
+
+    report = reconcile_workspace_against_whitelist(
+        workspace_root=str(target_repo),
+        snapshot=legacy_snapshot,
+        whitelist_paths=["src/app.py"],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert report.verdict == "allow"
+    assert report.violating_files == ()
+
+    # Non-plugin ../other_outside/... key in snapshot must still fail-closed with deny
+    bad_fps = dict(legacy_fps)
+    bad_fps["../other_outside/secret.py"] = FileFingerprint(
+        rel_path="../other_outside/secret.py",
+        size=8,
+        mtime_ns=1,
+        digest="sha256:3333",
+        inode=0,
+    )
+    bad_snapshot = BaselineSnapshot(
+        schema_version=base_snap.schema_version,
+        task_id=base_snap.task_id,
+        session_id=base_snap.session_id,
+        head_commit=base_snap.head_commit,
+        fingerprints=bad_fps,
+        created_at_utc=base_snap.created_at_utc,
+        snapshot_digest=base_snap.snapshot_digest,
+    )
+    report_bad = reconcile_workspace_against_whitelist(
+        workspace_root=str(target_repo),
+        snapshot=bad_snapshot,
+        whitelist_paths=["src/app.py"],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert report_bad.verdict == "deny"
+    assert "../other_outside/secret.py" in report_bad.violating_files
+    assert "../other_outside/secret.py" in report_bad.escape_files
+
+
+def test_managed_dir_symlink_escape_still_denied(tmp_path: Path):
+    """Symlink/junction escape inside managed src/ is strictly denied even for .md targets."""
+    target_repo = tmp_path / "target_repo"
+    outside_dir = tmp_path / "outside_dir"
+    outside_new = tmp_path / "outside_new"
+
+    (target_repo / "src").mkdir(parents=True)
+    (target_repo / "docs" / "dev_tasks").mkdir(parents=True)
+    (target_repo / "src" / "app.py").write_text("print('ok')", encoding="utf-8")
+    outside_dir.mkdir(parents=True)
+    (outside_dir / "payload.py").write_text("x = 1", encoding="utf-8")
+    (outside_dir / "note.md").write_text("# external md", encoding="utf-8")
+
+    task_file = target_repo / "docs" / "dev_tasks" / "2026-12-02_escape.md"
+    task_file.write_text(
+        """# Task
+### 任务 38.3 🔨 执行中 — Escape Guard
+#### 【涉及文件】
+```
+[MODIFY] src/app.py
+```
+""",
+        encoding="utf-8",
+    )
+
+    # Case 1: Pre-existing mount inside src/ before baseline capture, modified afterwards
+    _create_dir_mount(target_repo / "src" / "evil_link", outside_dir)
+    snapshot = capture_baseline(str(target_repo), task_id="38.3", session_id="s_esc")
+    (outside_dir / "payload.py").write_text("x = 2 # tampered", encoding="utf-8")
+    (outside_dir / "note.md").write_text("# tampered md", encoding="utf-8")
+
+    rep1 = reconcile_workspace_against_whitelist(
+        workspace_root=str(target_repo),
+        snapshot=snapshot,
+        whitelist_paths=["src/app.py"],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert rep1.verdict == "deny"
+    assert len(rep1.escape_files) > 0
+    assert any("outside_dir" in p for p in rep1.escape_files)
+
+    with pytest.raises(ScopeViolationError) as exc_info:
+        transition_task(
+            filepath=str(task_file),
+            task_id="38.3",
+            new_status=STATUS_COMPLETED,
+            workspace_root=str(target_repo),
+        )
+    assert "受管目录软链逃逸" in str(exc_info.value)
+
+    # Case 2: Newly added mount inside src/ after baseline capture
+    outside_new.mkdir(parents=True)
+    (outside_new / "rogue.py").write_text("print('rogue')", encoding="utf-8")
+    (outside_new / "note.md").write_text("# rogue md", encoding="utf-8")
+    _create_dir_mount(target_repo / "src" / "new_evil_link", outside_new)
+
+    rep2 = reconcile_workspace_against_whitelist(
+        workspace_root=str(target_repo),
+        snapshot=snapshot,
+        whitelist_paths=["src/app.py"],
+        unmanaged_patterns=["docs/**", "*.md"],
+    )
+    assert rep2.verdict == "deny"
+    assert any("outside_new/rogue.py" in p for p in rep2.escape_files)
+    assert any("outside_new/note.md" in p for p in rep2.escape_files)
+
+
+def test_self_hosted_plugin_repo_scope_not_relaxed(tmp_path: Path):
+    """Self-hosted repo with .agents/plugins.json pointing to in-repo 'plugins' keeps strict scope."""
+    plugin_repo = tmp_path / "plugin_repo"
+    srv_dir = plugin_repo / "plugins" / "quench-dev-tasks" / "server"
+    srv_dir.mkdir(parents=True)
+    (plugin_repo / ".agents").mkdir(parents=True)
+    (plugin_repo / ".agents" / "plugins.json").write_text(
+        json.dumps({"entries": [{"path": "plugins"}]}),
+        encoding="utf-8",
+    )
+    (srv_dir / "manifest.py").write_text("# orig manifest", encoding="utf-8")
+    (srv_dir / "other.py").write_text("# orig other", encoding="utf-8")
+
+    snapshot = capture_baseline(str(plugin_repo), task_id="38.3", session_id="s_self")
+    (srv_dir / "manifest.py").write_text("# unauthorized edit", encoding="utf-8")
+
+    report = reconcile_workspace_against_whitelist(
+        workspace_root=str(plugin_repo),
+        snapshot=snapshot,
+        whitelist_paths=["plugins/quench-dev-tasks/server/other.py"],
+        unmanaged_patterns=[".agents/**", "docs/**", "*.md"],
+    )
+    assert report.verdict == "deny"
+    assert "plugins/quench-dev-tasks/server/manifest.py" in report.violating_files
 

@@ -3,6 +3,12 @@
 All notable changes and architectural evolutions of the **Quench Dev-Orchestrator (`quorch`)** project are documented here.
 Unlike real-time specification documents (which reflect only the active design), this changelog tracks historical decisions, problem root causes, and version upgrades.
 
+## [2026-12-02] 2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation.md
+
+- **Task 38.1**: 逻辑相对路径辅助原语与外部插件挂载根发现
+- **Task 38.2**: 对账阶段逻辑/物理双视图判定与存量逃逸快照兼容
+- **Task 38.3**: 跨平台回归测试矩阵与架构契约加固
+
 ## [2026-12-01] 2026-12-01_v1_37_overwrite_hash_and_path_canonicalization.md
 
 - **Task 37.1**: Controlled Overwrite Manifest Hash Sync

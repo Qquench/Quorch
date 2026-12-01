@@ -2323,6 +2323,11 @@ def dev_tasks_checkout(
 
     # 过滤掉 README.md
     md_files = [f for f in md_files if os.path.basename(f).lower() != "readme.md"]
+    unmanaged_pats = [".agents/**", "docs/**", "*.md"]
+    if isinstance(config.governance_scope, dict):
+        for pat in config.governance_scope.get("unmanaged_paths", []):
+            if pat not in unmanaged_pats:
+                unmanaged_pats.append(pat)
 
     # 场景 1: 用户或模型显式指定了 task_id 进行定向检出
     if task_id:
@@ -2394,7 +2399,12 @@ def dev_tasks_checkout(
                         try:
                             updated = transition_task(f_path, t.id, STATUS_IN_PROGRESS, workspace_root=workspace_root)
                             try:
-                                capture_baseline(workspace_root, updated.id, clean_session_id or "default")
+                                capture_baseline(
+                                    workspace_root,
+                                    updated.id,
+                                    clean_session_id or "default",
+                                    unmanaged_patterns=unmanaged_pats,
+                                )
                             except Exception:
                                 pass
                             detail = _extract_task_detail(f_path, t.id)
@@ -2465,7 +2475,12 @@ def dev_tasks_checkout(
                 try:
                     updated = transition_task(f_path, t.id, STATUS_IN_PROGRESS, workspace_root=workspace_root)
                     try:
-                        capture_baseline(workspace_root, updated.id, clean_session_id or "default")
+                        capture_baseline(
+                            workspace_root,
+                            updated.id,
+                            clean_session_id or "default",
+                            unmanaged_patterns=unmanaged_pats,
+                        )
                     except Exception:
                         pass
                     detail = _extract_task_detail(f_path, t.id)

@@ -18,13 +18,20 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Final, Literal, Mapping, Optional, Sequence, Tuple, TypeVar
+from typing import Any, Callable, Dict, Final, Iterator, Literal, Mapping, Optional, Sequence, Tuple, TypeVar
 import filelock
 
 T = TypeVar("T")  # TypeVar 兼容 Python < 3.12，非 PEP 695 [T]
 
 from observability_policy import MAX_RECORD_BYTES
-from path_guard import canonicalize_whitelist_entries, is_within_whitelist
+from path_guard import (
+    canonicalize_whitelist_entries,
+    is_external_mount,
+    is_reparse_point_or_symlink,
+    is_within_real_dir,
+    is_within_whitelist,
+    logical_relpath,
+)
 
 MANIFEST_REL_PATH = ".agents/.quorch/manifest.json"
 MANIFEST_WARN_BYTES: Final[int] = 256 * 1024
@@ -884,6 +891,178 @@ EXCLUDED_WORKSPACE_DIRS: Final[frozenset[str]] = frozenset({
     "node_modules",
 })
 
+DEFAULT_UNMANAGED_PRUNE_PATTERNS: Final[tuple[str, ...]] = (
+    ".agents/**",
+    ".agents/.quorch/**",
+    ".agents/.quorch/baselines/**",
+    ".agents/plugins/**",
+)
+
+
+def _discover_unmanaged_plugin_mount_roots(workspace_root: str) -> frozenset[str]:
+    """Discover real paths of external plugin mount directories located outside workspace_root."""
+    real_ws = os.path.realpath(os.path.abspath(workspace_root))
+    mount_roots: set[str] = set()
+
+    # 1. Inspect .agents/plugins (either the directory itself is an external mount or its children are)
+    plugins_dir = os.path.join(real_ws, ".agents", "plugins")
+    try:
+        if is_external_mount(plugins_dir, real_ws) and os.path.isdir(plugins_dir):
+            mount_roots.add(os.path.realpath(plugins_dir))
+        elif os.path.isdir(plugins_dir):
+            with os.scandir(plugins_dir) as entries:
+                for ent in entries:
+                    try:
+                        if os.path.isdir(ent.path):
+                            ent_real = os.path.realpath(ent.path)
+                            if not is_within_real_dir(ent_real, real_ws):
+                                mount_roots.add(ent_real)
+                    except OSError as exc:
+                        _logger.debug(
+                            "Skipping inaccessible plugin entry under %s: %s",
+                            plugins_dir,
+                            exc,
+                        )
+    except OSError as exc:
+        _logger.debug("Failed to inspect plugin mount dir %s: %s", plugins_dir, exc)
+
+    # 2. Inspect .agents/plugins.json entries, guarding strictly against in-workspace paths
+    plugins_json = os.path.join(real_ws, ".agents", "plugins.json")
+    if os.path.isfile(plugins_json):
+        try:
+            with open(plugins_json, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                raw_entries = data.get("entries", [])
+                if isinstance(raw_entries, list):
+                    for entry in raw_entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        if entry.get("enabled") is False:
+                            continue
+                        raw_path = entry.get("path")
+                        if not isinstance(raw_path, str) or not raw_path.strip():
+                            continue
+                        raw_path = raw_path.strip()
+                        if os.path.isabs(raw_path):
+                            cand = raw_path
+                        else:
+                            cand = os.path.join(real_ws, raw_path)
+                            if not os.path.exists(cand):
+                                alt = os.path.join(real_ws, ".agents", raw_path)
+                                if os.path.exists(alt):
+                                    cand = alt
+                        cand_real = os.path.realpath(os.path.abspath(cand))
+                        if os.path.isdir(cand_real) and not is_within_real_dir(cand_real, real_ws):
+                            mount_roots.add(cand_real)
+        except (OSError, ValueError) as exc:
+            _logger.warning("Failed to parse plugin registry %s: %s", plugins_json, exc)
+
+    return frozenset(mount_roots)
+
+
+def _should_prune_dir(
+    logical_dir_rel: str,
+    prune_patterns: Sequence[str],
+    *,
+    case_sensitive: bool,
+) -> bool:
+    """Return True if a directory (by logical relative path) should be pruned during workspace walk."""
+    norm_dir = logical_dir_rel.replace("\\", "/").strip("/")
+    if not norm_dir or norm_dir == ".":
+        return False
+
+    dir_name = norm_dir.rsplit("/", 1)[-1]
+    if dir_name in EXCLUDED_WORKSPACE_DIRS or dir_name.startswith(".tmp_"):
+        return True
+
+    cmp_dir = norm_dir if case_sensitive else norm_dir.casefold()
+    if cmp_dir in (".agents/.quorch/baselines", ".agents/plugins"):
+        return True
+    if cmp_dir.startswith(".agents/.quorch/baselines/") or cmp_dir.startswith(".agents/plugins/"):
+        return True
+
+    if prune_patterns:
+        probe = f"{norm_dir}/__probe__/file"
+        if is_within_whitelist(probe, prune_patterns, case_sensitive=case_sensitive):
+            return True
+        for pat in prune_patterns:
+            clean_pat = str(pat).replace("\\", "/").strip()
+            while clean_pat.startswith("./"):
+                clean_pat = clean_pat[2:]
+            clean_pat = clean_pat.strip("/")
+            if not clean_pat:
+                continue
+            cmp_pat = clean_pat if case_sensitive else clean_pat.casefold()
+            if cmp_pat == cmp_dir:
+                return True
+
+    return False
+
+
+def _walk_workspace_files(
+    real_ws: str,
+    prune_patterns: Sequence[str],
+    *,
+    case_sensitive: bool,
+) -> Iterator[tuple[str, str, str]]:
+    """Walk workspace files with logical-path pruning and cycle-safe symlink traversal.
+
+    Yields (abs_path, logical_rel, physical_rel) tuples for non-temporary, non-lock files.
+    """
+    base_real_ws = os.path.realpath(os.path.abspath(real_ws))
+    visited_real_dirs: set[str] = {os.path.normcase(base_real_ws)}
+    _is_junction = getattr(os.path, "isjunction", lambda _: False)
+
+    def _walk_dir(start_dir: str) -> Iterator[tuple[str, str, str]]:
+        for root, dirs, files in os.walk(start_dir):
+            visited_real_dirs.add(os.path.normcase(os.path.realpath(os.path.abspath(root))))
+            kept_dirs: list[str] = []
+            symlink_dirs: list[str] = []
+
+            for d in dirs:
+                dir_abs = os.path.join(root, d)
+                logical_dir_rel = logical_relpath(dir_abs, base_real_ws)
+                if _should_prune_dir(
+                    logical_dir_rel, prune_patterns, case_sensitive=case_sensitive
+                ):
+                    continue
+
+                if os.path.islink(dir_abs):
+                    symlink_dirs.append(dir_abs)
+                    continue
+
+                if is_reparse_point_or_symlink(dir_abs) or _is_junction(dir_abs):
+                    cand_real = os.path.normcase(os.path.realpath(os.path.abspath(dir_abs)))
+                    if cand_real in visited_real_dirs:
+                        continue
+                    visited_real_dirs.add(cand_real)
+
+                kept_dirs.append(d)
+
+            dirs[:] = kept_dirs
+
+            for fname in files:
+                if (
+                    fname.endswith(".lock")
+                    or fname.endswith(".tmp")
+                    or fname.startswith(".tmp_")
+                ):
+                    continue
+                abs_path = os.path.join(root, fname)
+                logical_rel = logical_relpath(abs_path, base_real_ws)
+                physical_rel = _safe_relpath(abs_path, base_real_ws)
+                yield (abs_path, logical_rel, physical_rel)
+
+            for sym_dir in symlink_dirs:
+                sym_real = os.path.normcase(os.path.realpath(os.path.abspath(sym_dir)))
+                if sym_real in visited_real_dirs:
+                    continue
+                visited_real_dirs.add(sym_real)
+                yield from _walk_dir(sym_dir)
+
+    yield from _walk_dir(base_real_ws)
+
 
 @dataclass(frozen=True)
 class FileFingerprint:
@@ -913,6 +1092,7 @@ class ReconciliationReport:
     fast_path_hits: int
     elapsed_ms: float
     degraded_reason: str | None
+    escape_files: tuple[str, ...] = ()
 
 
 def _get_git_head_commit(workspace_root: str) -> str:
@@ -1016,46 +1196,46 @@ def load_baseline_snapshot(path: str) -> BaselineSnapshot:
 
 
 def capture_baseline(
-    workspace_root: str, task_id: str, session_id: str
+    workspace_root: str,
+    task_id: str,
+    session_id: str,
+    unmanaged_patterns: Optional[Sequence[str]] = None,
 ) -> BaselineSnapshot:
     """Capture physical workspace baseline snapshot at checkout."""
     real_ws = os.path.realpath(os.path.abspath(workspace_root))
     fingerprints: dict[str, FileFingerprint] = {}
+    cs = (sys.platform != "win32")
+    if unmanaged_patterns is None:
+        prune_patterns = list(DEFAULT_UNMANAGED_PRUNE_PATTERNS)
+    else:
+        prune_patterns = list(unmanaged_patterns) + list(DEFAULT_UNMANAGED_PRUNE_PATTERNS)
 
-    for root, dirs, files in os.walk(real_ws):
-        dirs[:] = [
-            d for d in dirs if d not in EXCLUDED_WORKSPACE_DIRS and not d.startswith(".tmp_")
-        ]
-        rel_root = _safe_relpath(root, real_ws)
-        if rel_root.startswith(".agents/.quorch/baselines"):
+    for abs_path, logical_rel, physical_rel in _walk_workspace_files(
+        real_ws, prune_patterns, case_sensitive=cs
+    ):
+        if is_within_whitelist(logical_rel, prune_patterns, case_sensitive=cs):
             continue
+        try:
+            st = os.stat(abs_path)
+            mtime_ns = getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))
+            size = st.st_size
+            inode = getattr(st, "st_ino", 0)
 
-        for fname in files:
-            if fname.endswith(".lock") or fname.endswith(".tmp") or fname.startswith(".tmp_"):
-                continue
-            abs_path = os.path.join(root, fname)
-            rel_path = _safe_relpath(abs_path, real_ws)
-            try:
-                st = os.stat(abs_path)
-                mtime_ns = getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))
-                size = st.st_size
-                inode = getattr(st, "st_ino", 0)
+            h = hashlib.sha256()
+            with open(abs_path, "rb") as f:
+                while chunk := f.read(65536):
+                    h.update(chunk)
+            digest = f"sha256:{h.hexdigest()}"
 
-                h = hashlib.sha256()
-                with open(abs_path, "rb") as f:
-                    while chunk := f.read(65536):
-                        h.update(chunk)
-                digest = f"sha256:{h.hexdigest()}"
-
-                fingerprints[rel_path] = FileFingerprint(
-                    rel_path=rel_path,
-                    size=size,
-                    mtime_ns=mtime_ns,
-                    digest=digest,
-                    inode=inode,
-                )
-            except OSError:
-                continue
+            fingerprints[physical_rel] = FileFingerprint(
+                rel_path=physical_rel,
+                size=size,
+                mtime_ns=mtime_ns,
+                digest=digest,
+                inode=inode,
+            )
+        except OSError:
+            continue
 
     head_commit = _get_git_head_commit(real_ws)
     now_utc = datetime.now(timezone.utc).isoformat()
@@ -1106,11 +1286,43 @@ def reconcile_workspace_against_whitelist(
     effective_unmanaged = list(unmanaged_patterns) + [
         ".agents/.quorch/**",
         ".agents/.quorch/baselines/**",
+        ".agents/plugins/**",
     ]
+    plugin_mount_roots = _discover_unmanaged_plugin_mount_roots(real_ws)
+
+    def _path_escapes_ws(rel_key: str) -> bool:
+        norm_key = str(rel_key).replace("\\", "/")
+        return (
+            norm_key == ".."
+            or norm_key.startswith("../")
+            or os.path.isabs(rel_key)
+            or not is_within_real_dir(os.path.join(real_ws, rel_key), real_ws)
+        )
+
+    def _is_legacy_plugin_mount_key(rel_key: str) -> bool:
+        if not plugin_mount_roots or not _path_escapes_ws(rel_key):
+            return False
+        resolved = os.path.realpath(os.path.abspath(os.path.join(real_ws, rel_key)))
+        return any(is_within_real_dir(resolved, root) for root in plugin_mount_roots)
 
     # 1. Quick + Slow path comparison against baseline fingerprints
     for rel_path, fp in snapshot.fingerprints.items():
+        if _is_legacy_plugin_mount_key(rel_path):
+            _logger.debug(
+                "Skipping legacy external plugin mount baseline entry: %s",
+                rel_path,
+            )
+            continue
+
         checked_count += 1
+        rel_escapes = _path_escapes_ws(rel_path)
+        if rel_escapes:
+            modified_files.add(rel_path)
+            continue
+
+        if is_within_whitelist(rel_path, effective_unmanaged, case_sensitive=cs):
+            continue
+
         abs_path = os.path.join(real_ws, rel_path)
         if not os.path.exists(abs_path):
             # File was removed
@@ -1133,63 +1345,64 @@ def reconcile_workspace_against_whitelist(
             ):
                 fast_path_hits += 1
             else:
-                # File potentially changed.
-                # If unmanaged, allowed to change freely; zero slow-path quota consumption.
-                if is_within_whitelist(rel_path, effective_unmanaged, case_sensitive=cs):
+                # Slow path: consume hash quota
+                if slow_path_hash_count >= max_slow_path_hashes:
+                    elapsed = (time.perf_counter() - start_time) * 1000
+                    return ReconciliationReport(
+                        verdict="degraded",
+                        violating_files=(),
+                        checked_count=checked_count,
+                        fast_path_hits=fast_path_hits,
+                        elapsed_ms=elapsed,
+                        degraded_reason=f"Slow path hash quota exceeded ({max_slow_path_hashes})",
+                    )
+                slow_path_hash_count += 1
+                h = hashlib.sha256()
+                with open(abs_path, "rb") as f:
+                    while chunk := f.read(65536):
+                        h.update(chunk)
+                cur_digest = f"sha256:{h.hexdigest()}"
+                if cur_digest != fp.digest:
                     modified_files.add(rel_path)
-                else:
-                    # Slow path: consume hash quota
-                    if slow_path_hash_count >= max_slow_path_hashes:
-                        elapsed = (time.perf_counter() - start_time) * 1000
-                        return ReconciliationReport(
-                            verdict="degraded",
-                            violating_files=(),
-                            checked_count=checked_count,
-                            fast_path_hits=fast_path_hits,
-                            elapsed_ms=elapsed,
-                            degraded_reason=f"Slow path hash quota exceeded ({max_slow_path_hashes})",
-                        )
-                    slow_path_hash_count += 1
-                    h = hashlib.sha256()
-                    with open(abs_path, "rb") as f:
-                        while chunk := f.read(65536):
-                            h.update(chunk)
-                    cur_digest = f"sha256:{h.hexdigest()}"
-                    if cur_digest != fp.digest:
-                        modified_files.add(rel_path)
         except OSError:
             modified_files.add(rel_path)
 
-    # 2. Check for newly introduced files in workspace
-    for root, dirs, files in os.walk(real_ws):
-        dirs[:] = [
-            d for d in dirs if d not in EXCLUDED_WORKSPACE_DIRS and not d.startswith(".tmp_")
-        ]
-        rel_root = _safe_relpath(root, real_ws)
-        if rel_root.startswith(".agents/.quorch/baselines"):
+    # 2. Check for newly introduced files in workspace using logical/physical dual view
+    for abs_p, logical_p, physical_p in _walk_workspace_files(
+        real_ws, effective_unmanaged, case_sensitive=cs
+    ):
+        in_ws_real = is_within_real_dir(abs_p, real_ws)
+        if in_ws_real and is_within_whitelist(logical_p, effective_unmanaged, case_sensitive=cs):
+            continue
+        if is_within_whitelist(
+            logical_p, [".agents/plugins/**", ".agents/.quorch/**"], case_sensitive=cs
+        ):
             continue
 
-        for fname in files:
-            if fname.endswith(".lock") or fname.endswith(".tmp") or fname.startswith(".tmp_"):
+        if physical_p not in snapshot.fingerprints and logical_p not in snapshot.fingerprints:
+            if (
+                not _path_escapes_ws(physical_p)
+                and in_ws_real
+                and is_within_whitelist(physical_p, effective_unmanaged, case_sensitive=cs)
+            ):
                 continue
-            abs_p = os.path.join(root, fname)
-            rel_p = _safe_relpath(abs_p, real_ws)
-            if rel_p not in snapshot.fingerprints:
-                if is_within_whitelist(rel_p, effective_unmanaged, case_sensitive=cs):
-                    continue
-                modified_files.add(rel_p)
+            modified_files.add(physical_p)
 
-    # 3. Filter modified files against unmanaged patterns and whitelist
+    # 3. Filter modified files against unmanaged patterns, whitelist, and symlink escapes
     normalized_whitelist = canonicalize_whitelist_entries(whitelist_paths, base_dir=real_ws)
     violating: list[str] = []
+    escape_violating: list[str] = []
 
     for f_rel in modified_files:
-        if is_within_whitelist(f_rel, effective_unmanaged, case_sensitive=cs):
-            # Unmanaged path (e.g. docs, markdown, baselines), allowed to change freely
+        f_escapes = _path_escapes_ws(f_rel)
+        if not f_escapes and is_within_whitelist(f_rel, effective_unmanaged, case_sensitive=cs):
+            # Unmanaged in-repo path (e.g. docs, markdown, baselines), allowed to change freely
             continue
 
-        if not is_within_whitelist(f_rel, normalized_whitelist, case_sensitive=cs):
+        if f_escapes or not is_within_whitelist(f_rel, normalized_whitelist, case_sensitive=cs):
             violating.append(f_rel)
+            if f_escapes:
+                escape_violating.append(f_rel)
 
     elapsed_ms = (time.perf_counter() - start_time) * 1000
     if violating:
@@ -1200,6 +1413,7 @@ def reconcile_workspace_against_whitelist(
             fast_path_hits=fast_path_hits,
             elapsed_ms=elapsed_ms,
             degraded_reason=None,
+            escape_files=tuple(sorted(escape_violating)),
         )
 
     return ReconciliationReport(

@@ -440,6 +440,53 @@ def is_reparse_point_or_symlink(p: str | os.PathLike[str]) -> bool:
     return False
 
 
+def is_within_real_dir(
+    candidate_real: str | os.PathLike[str],
+    base_real: str | os.PathLike[str],
+) -> bool:
+    """Return True if candidate_real resolves inside base_real via commonpath confinement."""
+    cand_norm = os.path.normcase(os.path.realpath(os.path.abspath(os.fspath(candidate_real))))
+    base_norm = os.path.normcase(os.path.realpath(os.path.abspath(os.fspath(base_real))))
+    try:
+        return os.path.commonpath([cand_norm, base_norm]) == base_norm
+    except ValueError:
+        return False
+
+
+def logical_relpath(
+    target_path: str | os.PathLike[str],
+    base_dir: str | os.PathLike[str],
+) -> str:
+    """Compute POSIX-style relative path from base_dir to target_path without resolving symlinks."""
+    abs_target = os.path.normpath(os.path.abspath(os.fspath(target_path)))
+    abs_base = os.path.normpath(os.path.abspath(os.fspath(base_dir)))
+    try:
+        rel = os.path.relpath(abs_target, abs_base).replace("\\", "/")
+    except ValueError:
+        rel = abs_target.replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    return rel or "."
+
+
+def is_external_mount(
+    dir_path: str | os.PathLike[str],
+    base_dir: str | os.PathLike[str],
+) -> bool:
+    """Detect whether dir_path resolves outside base_dir (covering symlinks and Windows junctions)."""
+    _is_reparse = is_reparse_point_or_symlink(dir_path) or bool(
+        getattr(os.path, "isjunction", lambda _: False)(dir_path)
+    )
+    real_dir = os.path.realpath(os.path.abspath(os.fspath(dir_path)))
+    real_base = os.path.realpath(os.path.abspath(os.fspath(base_dir)))
+    escapes = not is_within_real_dir(real_dir, real_base)
+    if escapes:
+        return True
+    if _is_reparse:
+        return False
+    return False
+
+
 def assert_dir_contained(
     base_dir: str | os.PathLike[str],
     target_dir: str | os.PathLike[str],

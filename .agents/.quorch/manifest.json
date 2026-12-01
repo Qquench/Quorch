@@ -2178,6 +2178,39 @@
       "git_head_sha": "209f7d027716d5353cebb58c7a4fceba135d3156",
       "git_index_mtime": 1795919871.1138132,
       "released": true
+    },
+    "2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation::38.1": {
+      "task_id": "2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation::38.1",
+      "md_sha256": "908be67d0072f4094ff85ae96bdbc64aa7bfd43a541f406f6245938b2ea5ae99",
+      "generation": 1,
+      "holder_token": "token_1796130534021_6308",
+      "last_heartbeat_monotonic_ns": 729128968000000,
+      "last_heartbeat_wall_utc": "2026-12-01T13:14:10.496232+00:00",
+      "git_head_sha": "7624275dd35232e20eeb8a9e50de45b4431c04a3",
+      "git_index_mtime": 1796130117.9429405,
+      "released": true
+    },
+    "2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation::38.2": {
+      "task_id": "2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation::38.2",
+      "md_sha256": "908be67d0072f4094ff85ae96bdbc64aa7bfd43a541f406f6245938b2ea5ae99",
+      "generation": 1,
+      "holder_token": "token_1796130866003_6308",
+      "last_heartbeat_monotonic_ns": 729355312000000,
+      "last_heartbeat_wall_utc": "2026-12-01T13:17:56.834669+00:00",
+      "git_head_sha": "7624275dd35232e20eeb8a9e50de45b4431c04a3",
+      "git_index_mtime": 1796130117.9429405,
+      "released": true
+    },
+    "2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation::38.3": {
+      "task_id": "2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation::38.3",
+      "md_sha256": "908be67d0072f4094ff85ae96bdbc64aa7bfd43a541f406f6245938b2ea5ae99",
+      "generation": 1,
+      "holder_token": "token_1796131083912_6308",
+      "last_heartbeat_monotonic_ns": 729709703000000,
+      "last_heartbeat_wall_utc": "2026-12-01T13:23:51.232118+00:00",
+      "git_head_sha": "7624275dd35232e20eeb8a9e50de45b4431c04a3",
+      "git_index_mtime": 1796130117.9429405,
+      "released": true
     }
   }
 }

@@ -254,9 +254,18 @@ def _verify_scope_reconciliation(
 
     if report.verdict == "deny":
         violating_str = ", ".join(report.violating_files)
+        escape_set = set(getattr(report, "escape_files", ()))
+        escape_list = [f for f in report.violating_files if f in escape_set]
+        in_repo_list = [f for f in report.violating_files if f not in escape_set]
+        diag_parts: list[str] = []
+        if escape_list:
+            diag_parts.append(f"受管目录软链逃逸: [{', '.join(escape_list)}]")
+        if in_repo_list:
+            diag_parts.append(f"仓库内越界改动: [{', '.join(in_repo_list)}]")
+        diag_suffix = f"（{'；'.join(diag_parts)}）" if diag_parts else ""
         raise ScopeViolationError(
             f"Physical scope reconciliation denied for task {task_id}: modified files [{violating_str}] outside declared whitelist {whitelist}. / "
-            f"任务 {task_id} 物理对账拦截：改动文件 [{violating_str}] 超出任务单声明的涉及文件白名单。"
+            f"任务 {task_id} 物理对账拦截：改动文件 [{violating_str}] 超出任务单声明的涉及文件白名单{diag_suffix}。"
         )
     elif report.verdict == "degraded":
         raise ScopeViolationError(

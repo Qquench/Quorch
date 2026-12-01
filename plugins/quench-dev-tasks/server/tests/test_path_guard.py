@@ -6,6 +6,7 @@ across POSIX and Windows separator semantics, Win32 aliases, and attack vectors.
 """
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import pytest
@@ -16,6 +17,9 @@ if server_dir not in sys.path:
     sys.path.insert(0, server_dir)
 
 from path_guard import (
+    is_external_mount,
+    is_within_real_dir,
+    logical_relpath,
     sanitize_workspace_path,
     to_workspace_relative_path,
     PathTraversalError,
@@ -243,4 +247,76 @@ def test_canonicalize_whitelist_entries_and_subset_filtering(tmp_path: Path):
     res_bad = check_whitelist_subset(["other/secret.py"], [".", outside, "../escape.py"], base_dir=ws)
     assert res_bad.is_subset is False
     assert "other/secret.py" in res_bad.violating_paths
+
+
+def _create_dir_mount(link_path: Path, target_path: Path) -> None:
+    """Create a cross-platform directory junction (Windows) or symlink (POSIX)."""
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        try:
+            import _winapi
+
+            _winapi.CreateJunction(str(target_path), str(link_path))
+            return
+        except (OSError, AttributeError):
+            pass
+        try:
+            subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link_path), str(target_path)],
+                capture_output=True,
+                check=True,
+            )
+            return
+        except Exception:
+            pass
+    try:
+        os.symlink(str(target_path), str(link_path), target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Directory mount/symlink creation unavailable: {exc}")
+
+
+def test_logical_relpath_and_is_external_mount(tmp_path: Path):
+    """Verify logical_relpath preserves mount prefixes and is_external_mount/is_within_real_dir enforce confinement."""
+    repo = tmp_path / "repo"
+    plugin_repo = tmp_path / "plugin_repo"
+    sibling_evil = tmp_path / "repo_evil"
+
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "app.py").write_text("print('app')", encoding="utf-8")
+    (repo / "internal_target").mkdir(parents=True)
+    (repo / "internal_target" / "mod.py").write_text("x = 1", encoding="utf-8")
+    (plugin_repo / "server").mkdir(parents=True)
+    (plugin_repo / "server" / "manifest.py").write_text("# plugin", encoding="utf-8")
+    sibling_evil.mkdir(parents=True)
+    (sibling_evil / "evil.py").write_text("# evil", encoding="utf-8")
+
+    ext_mount = repo / ".agents" / "plugins" / "quench-dev-tasks"
+    internal_mount = repo / "internal_link"
+    _create_dir_mount(ext_mount, plugin_repo)
+    _create_dir_mount(internal_mount, repo / "internal_target")
+
+    # Normal in-repo paths
+    assert logical_relpath(repo / "src" / "app.py", repo) == "src/app.py"
+    assert logical_relpath(repo, repo) == "."
+    assert is_external_mount(repo / "src", repo) is False
+    assert is_external_mount(repo / "nonexistent_dir", repo) is False
+    assert is_external_mount(internal_mount, repo) is False
+
+    # External mount preserves logical prefix and is flagged as external mount
+    assert (
+        logical_relpath(ext_mount / "server" / "manifest.py", repo)
+        == ".agents/plugins/quench-dev-tasks/server/manifest.py"
+    )
+    assert is_external_mount(ext_mount, repo) is True
+
+    # is_within_real_dir checks physical confinement and rejects sibling prefix tricks
+    assert is_within_real_dir(repo / "src" / "app.py", repo) is True
+    assert is_within_real_dir(repo, repo) is True
+    assert is_within_real_dir(sibling_evil / "evil.py", repo) is False
+    assert is_within_real_dir(plugin_repo / "server" / "manifest.py", repo) is False
+
+    if sys.platform == "win32":
+        other_drive = "Z:\\outside\\a.py" if not str(repo).upper().startswith("Z:") else "Y:\\outside\\a.py"
+        assert logical_relpath(other_drive, repo).replace("\\", "/").endswith("outside/a.py")
+        assert is_within_real_dir(other_drive, repo) is False
 
