@@ -52,7 +52,7 @@ def test_relay_state_suppresses_c3_card():
             latest_pending_file="2026-10-28_test.md",
         )
         assert msg is not None
-        assert "【Quench Autopilot 接力守卫】" in msg
+        assert "【Quorch Autopilot 接力守卫】" in msg
         assert f"动作: {state}" in msg
         assert "严禁中途非预期停机抛出交接卡" in msg
         # 绝不出现旧版的硬编码强制交接卡提示
@@ -74,7 +74,7 @@ def test_halt_state_emits_important_card():
             latest_pending_file=None,
         )
         assert msg is not None
-        assert "【Quench Autopilot 停靠提醒】" in msg
+        assert "【Quorch Autopilot 停靠提醒】" in msg
         assert "> [!IMPORTANT]" in msg
         assert "/n" not in msg
 
@@ -94,7 +94,7 @@ def test_active_task_precedence():
         latest_pending_file="pending.md",
     )
     assert msg is not None
-    assert "【Quench DevTasks 上下文守卫】" in msg
+    assert "【Quorch DevTasks 上下文守卫】" in msg
     assert "Task 26.4" in msg
     assert "执行纪律提醒" in msg
 
@@ -110,7 +110,7 @@ def test_fallback_when_harness_unavailable():
         latest_pending_file="pending_batch.md",
     )
     assert msg is not None
-    assert "【Quench DevTasks 待确认任务提醒】" in msg
+    assert "【Quorch DevTasks 待确认任务提醒】" in msg
     assert "3 项【⬜ 待确认】任务" in msg
     assert "双模型交接是默认流程" not in msg
 
@@ -158,7 +158,7 @@ def test_end_to_end_main_with_relay(tmp_path: Path, monkeypatch):
     output = json.loads(captured_stdout.getvalue())
     assert "injectSteps" in output
     ephemeral = output["injectSteps"][0]["ephemeralMessage"]
-    assert "【Quench Autopilot 接力守卫】" in ephemeral
+    assert "【Quorch Autopilot 接力守卫】" in ephemeral
     assert "严禁中途非预期停机抛出交接卡" in ephemeral
     assert "双模型交接是默认流程" not in ephemeral
 

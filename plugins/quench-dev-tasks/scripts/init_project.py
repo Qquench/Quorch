@@ -177,7 +177,7 @@ def install_git_pre_commit_hook(project_root: str, force: bool = False) -> bool:
     guard_script_unix = guard_script.replace("\\", "/")
 
     injection_block = (
-        "\n# === Quench Git Pre-commit Guard Injection ===\n"
+        "\n# === Quorch Git Pre-commit Guard Injection ===\n"
         f'python3 "{guard_script_unix}" "$@" || python "{guard_script_unix}" "$@"\n'
     )
 
@@ -190,13 +190,13 @@ def install_git_pre_commit_hook(project_root: str, force: bool = False) -> bool:
             return False
 
         if "git_pre_commit_guard.py" in existing_content:
-            print(f"ℹ️ Quench Pre-commit Guard 已存在于: {target_hook}")
+            print(f"ℹ️ Quorch Pre-commit Guard 已存在于: {target_hook}")
             return True
 
         if force:
             hook_content = (
                 "#!/usr/bin/env bash\n"
-                "# Quench Git Pre-commit Guard Shim\n"
+                "# Quorch Git Pre-commit Guard Shim\n"
                 "set -e\n"
                 f'python3 "{guard_script_unix}" "$@" || python "{guard_script_unix}" "$@"\n'
             )
@@ -206,7 +206,7 @@ def install_git_pre_commit_hook(project_root: str, force: bool = False) -> bool:
                 os.chmod(target_hook, 0o755)
             except Exception:
                 pass
-            print(f"✅ 已强制覆盖安装 Quench Pre-commit Guard 至: {target_hook}")
+            print(f"✅ 已强制覆盖安装 Quorch Pre-commit Guard 至: {target_hook}")
             return True
         else:
             with open(target_hook, "a", encoding="utf-8", newline="\n") as f:
@@ -215,12 +215,12 @@ def install_git_pre_commit_hook(project_root: str, force: bool = False) -> bool:
                 os.chmod(target_hook, 0o755)
             except Exception:
                 pass
-            print(f"✅ 已链式追加 Quench Pre-commit Guard 至现有 hook: {target_hook}")
+            print(f"✅ 已链式追加 Quorch Pre-commit Guard 至现有 hook: {target_hook}")
             return True
 
     hook_content = (
         "#!/usr/bin/env bash\n"
-        "# Quench Git Pre-commit Guard Shim\n"
+        "# Quorch Git Pre-commit Guard Shim\n"
         "set -e\n"
         f'python3 "{guard_script_unix}" "$@" || python "{guard_script_unix}" "$@"\n'
     )
@@ -231,7 +231,7 @@ def install_git_pre_commit_hook(project_root: str, force: bool = False) -> bool:
             os.chmod(target_hook, 0o755)
         except Exception:
             pass
-        print(f"✅ 已成功安装 Quench Pre-commit Guard 至: {target_hook}")
+        print(f"✅ 已成功安装 Quorch Pre-commit Guard 至: {target_hook}")
         return True
     except Exception as e:
         print(f"❌ 写入 pre-commit 钩子失败: {e}", file=sys.stderr)
@@ -302,7 +302,7 @@ def diagnose_environment(project_root: str) -> dict:
     quench_stack_path = os.path.join(root, ".agents", "quench_stack.yaml")
     has_quench_stack = os.path.isfile(quench_stack_path)
     if not has_quench_stack:
-        issues.append("缺少 Quench 核心配置文件: .agents/quench_stack.yaml")
+        issues.append("缺少 Quorch 核心配置文件: .agents/quench_stack.yaml")
         suggestions.append(f"运行 'python {os.path.abspath(__file__)} {project_root}' 初始化配置文件")
 
     # 4. 检查 .agents/plugins.json
@@ -456,7 +456,7 @@ def diagnose_environment(project_root: str) -> dict:
 def print_diagnostic_report(diag: dict, project_root: str) -> None:
     root = os.path.abspath(project_root)
     print("=" * 60)
-    print(f"🏥 Quench DevTasks 治理环境体检报告: {root}")
+    print(f"🏥 Quorch DevTasks 治理环境体检报告: {root}")
     print("=" * 60)
     print(f"• Git 仓库有效性:   {'✅ 是' if diag['is_git_repo'] else '❌ 否'}")
     print(f"• 核心配置文件:     {'✅ 已存在 (.agents/quench_stack.yaml)' if diag['has_quench_stack'] else '❌ 缺失'}")
@@ -474,7 +474,7 @@ def print_diagnostic_report(diag: dict, project_root: str) -> None:
     print(f"• 关键依赖库就绪:   {'✅ 全部就绪 (fastmcp, yaml, filelock)' if diag['dependencies_ready'] else '❌ 缺失部分依赖'}")
     print("-" * 60)
     if not diag["issues"]:
-        print("🎉 恭喜！当前项目治理环境完全就绪，可无缝使用 Quench DevTasks。")
+        print("🎉 恭喜！当前项目治理环境完全就绪，可无缝使用 Quorch DevTasks。")
     else:
         print("⚠️ 诊断发现以下潜在问题与建议:")
         for idx, issue in enumerate(diag["issues"], 1):
@@ -546,7 +546,7 @@ def init_project(
     ide: str = "antigravity",
     install_hook: bool = False,
 ) -> None:
-    """在 project_root 初始化 Quench DevTasks 治理配置。
+    """在 project_root 初始化 Quorch DevTasks 治理配置。
 
     Args:
         project_root: 目标项目根目录路径。
@@ -604,7 +604,7 @@ def init_project(
         )
         sys.exit(1)
 
-    print(f"🚀 开始在项目 [{effective_name}] ({root}) 初始化 Quench DevTasks 配置 (IDE 目标: {ide})...")
+    print(f"🚀 开始在项目 [{effective_name}] ({root}) 初始化 Quorch DevTasks 配置 (IDE 目标: {ide})...")
 
     # 2. 创建 .agents 目录
     agents_dir = os.path.join(root, ".agents")
@@ -686,7 +686,7 @@ def init_project(
     if not os.path.isfile(readme_path):
         readme_content = f"""# {effective_name} 开发任务管理
 
-本项目接入 Quench 开发任务治理体系（quench-dev-tasks）。
+本项目接入 Quorch 开发任务治理体系（quench-dev-tasks）。
 
 ## 任务状态图例
 - `⬜ 待确认`：新提出的需求或架构整改方案，待人工审核。
@@ -732,7 +732,7 @@ def init_project(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Quench DevTasks 项目接入初始化脚本：为目标项目生成 .agents 插件注册与配置清单，或诊断环境就绪状态。"
+        description="Quorch DevTasks 项目接入初始化脚本：为目标项目生成 .agents 插件注册与配置清单，或诊断环境就绪状态。"
     )
     parser.add_argument(
         "project_root",
@@ -770,7 +770,7 @@ def main():
     parser.add_argument(
         "--install-git-hook",
         action="store_true",
-        help="自动将 Quench Git Pre-commit Guard 挂载到目标项目的 .git/hooks/pre-commit",
+        help="自动将 Quorch Git Pre-commit Guard 挂载到目标项目的 .git/hooks/pre-commit",
     )
 
     args = parser.parse_args()

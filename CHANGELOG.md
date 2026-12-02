@@ -3,6 +3,21 @@
 All notable changes and architectural evolutions of the **Quench Dev-Orchestrator (`quorch`)** project are documented here.
 Unlike real-time specification documents (which reflect only the active design), this changelog tracks historical decisions, problem root causes, and version upgrades.
 
+## [2026-12-02] 2026-12-02_v1_39_batch3_rules_and_hooks.md
+
+- **Task 39.5**: 三端 AGENTS.md、Rules、Skills 与清单描述收口
+- **Task 39.6**: Hook 拦截弹窗与服务端提示文案收口
+
+## [2026-12-02] 2026-12-02_v1_39_batch2_cli_and_scripts.md
+
+- **Task 39.3**: cli.py 主命令扶正与包元数据对齐
+- **Task 39.4**: 安装引导、项目初始化与规则导出器文案收口
+
+## [2026-12-02] 2026-12-02_v1_39_batch1_brand_surface_docs.md
+
+- **Task 39.1**: 根门面与社区入口资产收敛
+- **Task 39.2**: 架构、配置与协议主文档品牌对齐
+
 ## [2026-12-02] 2026-12-02_v1_38_symlinked_plugin_mount_scope_isolation.md
 
 - **Task 38.1**: 逻辑相对路径辅助原语与外部插件挂载根发现

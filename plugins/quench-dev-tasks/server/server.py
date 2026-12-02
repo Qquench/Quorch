@@ -2110,7 +2110,7 @@ def _resolve_handoff_envelope(
 
     subagent_prompt = (
         f"[QUENCH-DISPATCH: REVIEWER]\n"
-        f"Role: Senior Architecture Reviewer (Quench Governance Framework).\n"
+        f"Role: Senior Architecture Reviewer (Quorch Governance Framework).\n"
         f"Dispatch via host built-in native subagent (strong-reasoning tier; never custom plugin or dynamic subagent).\n"
         f"You are invoked to conduct an in-depth, read-only architectural review for Task '{task_id}'.\n"
         f"Task Path: {rel_task_path}\n"
@@ -3369,7 +3369,7 @@ async def dev_tasks_refine_spec(
     code_context_str = "\n\n".join(ctx_parts)
 
     user_prompt = (
-        f"You are the Senior Architecture Reviewer. Please conduct a context-proportional critique and refine this draft task into a well-bounded Quench DevTask adhering strictly to the Six Core Fields.\n\n"
+        f"You are the Senior Architecture Reviewer. Please conduct a context-proportional critique and refine this draft task into a well-bounded Quorch DevTask adhering strictly to the Six Core Fields.\n\n"
         f"Output Contract:\n"
         f"Output ONLY a valid JSON object containing the six canonical fields:\n"
         f"- 'affected_files': list of file strings with [MODIFY]/[NEW]/[DELETE] prefixes\n"
@@ -3841,7 +3841,7 @@ def dev_tasks_set_bypass(
         return {
             "success": True,
             "status": "disabled",
-            "message": "Session bypass deactivated; all edits now governed / 已关闭当前会话的快速旁路，所有文件修改重新恢复 Quench 任务管控。",
+            "message": "Session bypass deactivated; all edits now governed / 已关闭当前会话的快速旁路，所有文件修改重新恢复 Quorch 任务管控。",
         }
 
     # 开启旁路的前置校验（防 Agent 滥用）
@@ -3849,9 +3849,9 @@ def dev_tasks_set_bypass(
         return {
             "success": False,
             "error": (
-                "[Quench Anti-Abuse Guard Intercept] Agents are strictly prohibited from invoking dev_tasks_set_bypass autonomously!\n"
+                "[Quorch Anti-Abuse Guard Intercept] Agents are strictly prohibited from invoking dev_tasks_set_bypass autonomously!\n"
                 "This tool is strictly reserved for explicit user directives in chat. If the user authorized this, pass user_authorized=True.\n\n"
-                "【Quench 纪律红线拦截】Agent 严禁私自调用 dev_tasks_set_bypass 规避流程！\n"
+                "【Quorch 纪律红线拦截】Agent 严禁私自调用 dev_tasks_set_bypass 规避流程！\n"
                 "本工具仅限用户在对话中明确指令时使用。若用户确已授意，请传入 user_authorized=True。"
             ),
         }

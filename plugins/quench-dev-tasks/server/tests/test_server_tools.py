@@ -209,6 +209,8 @@ def test_dev_tasks_set_bypass_and_anti_abuse(mock_workspace):
     )
     assert res_abuse["success"] is False
     assert "纪律红线拦截" in res_abuse["error"]
+    assert "[Quorch Anti-Abuse Guard Intercept]" in res_abuse["error"]
+    assert "【Quorch 纪律红线拦截】" in res_abuse["error"]
 
     # 2. 理由为空或过短时必须阻断
     res_short = dev_tasks_set_bypass(

@@ -183,7 +183,7 @@ def _build_reminder(
     """
     if active_task:
         return (
-            f"【Quench DevTasks 上下文守卫】当前处于执行中的任务：\n"
+            f"【Quorch DevTasks 上下文守卫】当前处于执行中的任务：\n"
             f"• 任务单: {active_file_name}\n"
             f"• 当前任务: Task {active_task.id} — {active_task.title}\n"
             f"• 执行纪律提醒: 仅修改【涉及文件】清单内的文件；保留现有注释与 docstring；改动核心逻辑必加单测断言。"
@@ -192,7 +192,7 @@ def _build_reminder(
     if harness_state in _RELAY_STATES:
         inst = harness_instruction or "请直接遵照流水线接力指示继续推进。"
         return (
-            f"【Quench Autopilot 接力守卫】当前处于 Autopilot 全自动流转状态（动作: {harness_state}）：\n"
+            f"【Quorch Autopilot 接力守卫】当前处于 Autopilot 全自动流转状态（动作: {harness_state}）：\n"
             f"• 接力指引: {inst}\n"
             f"• 执行纪律: 当前处于连续接力流转状态，严禁中途非预期停机抛出交接卡（AGENTS.md §6 与纪律 §8）。"
         )
@@ -200,14 +200,14 @@ def _build_reminder(
     if harness_state in _HALT_STATES:
         inst = harness_instruction or "当前已到达 Autopilot 停靠断点/终态。"
         return (
-            f"【Quench Autopilot 停靠提醒】当前已到达停靠断点/终态（动作: {harness_state}）：\n"
+            f"【Quorch Autopilot 停靠提醒】当前已到达停靠断点/终态（动作: {harness_state}）：\n"
             f"• 状态指引: {inst}\n"
             f"• 交付契约: 请按 §4 Handoff Card / §8 C3 Delivery Card 格式（必须使用 > [!IMPORTANT] 引用块）结束本轮并输出交付卡。"
         )
 
     if pending_count > 0:
         return (
-            f"【Quench DevTasks 待确认任务提醒】检测到任务单 {latest_pending_file} 存在 {pending_count} 项【⬜ 待确认】任务。\n"
+            f"【Quorch DevTasks 待确认任务提醒】检测到任务单 {latest_pending_file} 存在 {pending_count} 项【⬜ 待确认】任务。\n"
             f"• 提示: 任务需要确认后方可施工。请调用 dev_tasks_status 检查状态或调用 dev_tasks_confirm 进行确认。"
         )
 

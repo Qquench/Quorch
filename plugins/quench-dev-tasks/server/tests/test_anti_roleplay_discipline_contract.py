@@ -31,7 +31,7 @@ FORBIDDEN_PHRASES: tuple[str, ...] = (
 )
 
 BASELINE_DISCIPLINE_HEADINGS: tuple[str, ...] = (
-    "# Quench Dev-Tasks Resident Discipline (开发任务常驻执行纪律)",
+    "# Quorch Dev-Tasks Resident Discipline (开发任务常驻执行纪律)",
     "## 1. State Machine Progression Discipline (状态机推进纪律)",
     "## 2. Implementation Scope Discipline (执行阶段纪律)",
     "## 3. Review & Planning Discipline (审查与规划纪律)",
@@ -45,7 +45,7 @@ BASELINE_DISCIPLINE_HEADINGS: tuple[str, ...] = (
 )
 
 BASELINE_SKILL_HEADINGS: tuple[str, ...] = (
-    "# Quench Architecture & Task Review Guide (架构与任务审查指南)",
+    "# Quorch Architecture & Task Review Guide (架构与任务审查指南)",
     "## 1. Core Review Discipline (核心审查纪律)",
     "## 2. Graded Quality Auditing (质量弹性分级规范)",
     "## 3. Standard Task Proposal Format (任务交付标准模板)",

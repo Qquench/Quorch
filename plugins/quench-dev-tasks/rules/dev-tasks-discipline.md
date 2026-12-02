@@ -1,6 +1,6 @@
-# Quench Dev-Tasks Resident Discipline (开发任务常驻执行纪律)
+# Quorch Dev-Tasks Resident Discipline (开发任务常驻执行纪律)
 
-As an AI coding assistant operating within Quench governance, you MUST adhere to the following resident discipline tiers:
+As an AI coding assistant operating within Quorch governance, you MUST adhere to the following resident discipline tiers:
 
 ---
 
@@ -57,7 +57,7 @@ In continuous relay states (`PROPOSE`, `REVIEW`, `CONFIRM`, `CHECKOUT`, `DISPATC
 ### ② Handoff Card Format (标准上报格式)
 Upon reaching a stopping state or degraded fallback, halt and output a standard handoff card using `> [!IMPORTANT]`:
 > [!IMPORTANT]
-> ### ⏸️ Quench Task Handoff: Awaiting Architecture Review / Acceptance
+> ### ⏸️ Quorch Task Handoff: Awaiting Architecture Review / Acceptance
 > - **Target DevTask**: `docs/dev_tasks/<file>.md` (Task ID: <id>)
 > - **Reason**: <Reason for pause or review>
 > 

@@ -1,4 +1,4 @@
-# Quench-DevTasks MCP Service Architecture & Specification (DevTasks Orchestrator Spec)
+# Quorch DevTasks MCP Service Architecture & Specification (DevTasks Orchestrator Spec)
 
 > **Version**: v1.10 (Implemented & Verified)  
 > **Implementation Status**: ✔️ Fully implemented and verified with automated unit tests (covering Google Antigravity, Cursor cross-tool adapters, vendor-neutral ReviewerClient engine & `PROVIDER_PRESETS` registry, source-level neutrality scan gate, unified async consultation pipeline `dev_reviewer_submit`/`poll`/`cancel`, single-egress AST gate, anti-roleplaying governance, RotatingFileSink observability, Draft task state & physical feasibility lint gate, and unified CLI)  
@@ -14,7 +14,7 @@
 This MCP service mechanizes and enforces the **"Dual-Model Task Governance Workflow"** established in the [DevTasks Workflow Specification](plugins/quench-dev-tasks/skills/dev-tasks-workflow/SKILL.md). It transforms conversational, document-level soft conventions into an **external code-level supervisory daemon (MCP Server)** featuring strict lifecycle state machines, physical scope guards, and graded quality auditing.
 
 ### 1.2 Dual-Model Division of Labor: Strategic Reviewer + Everyday Runner
-Quench separates software development cognitive load into two complementary operational tiers:
+Quorch separates software development cognitive load into two complementary operational tiers:
 - **Agile Runner (Everyday Executor)**: Resident in the primary IDE session, handling 80%+ of routine tasks (status inspections, file modifications, test executions) without expending flagship reasoning budgets.
 - **Strategic Reviewer (On-Demand Architect)**: Activated only via explicit instruction (e.g. `dev_reviewer_submit`) or automated escalation for multi-module planning, architectural impasse resolution, and quality auditing. Sleeps immediately upon task decomposition.
 
@@ -47,7 +47,7 @@ The MCP server operates as an independent daemon (FastMCP over stdio JSON-RPC) w
 
 ### 2.2 The Six-Core-Field Structured Contract
 
-Every DevTask must adhere to the structured six core fields. The schema validator (`schema_validator.py`) enforces these fields at the protocol boundary. To ensure complete developer freedom while maintaining strict physical enforcement, Quench establishes the canonical bilingual heading contract below:
+Every DevTask must adhere to the structured six core fields. The schema validator (`schema_validator.py`) enforces these fields at the protocol boundary. To ensure complete developer freedom while maintaining strict physical enforcement, Quorch establishes the canonical bilingual heading contract below:
 
 | Canonical Field Key | English Heading | Chinese Heading | Purpose & Physical Governance Contract |
 |---------------------|-----------------|-----------------|----------------------------------------|
@@ -232,7 +232,7 @@ The server exposes 16 atomic FastMCP tools (SSOT: `tool_surface_constants.TOOL_C
  
 ### 4.2 Prompt-Surface Contract Gate (P1~P5)
 
-To guarantee that language model interfaces, IDE prompt surfaces, documentation code fences, and schema snapshots remain in 100% synchronization without behavioral drift, Quench enforces an automated static AST gate (`scripts/check_prompt_surface.py`):
+To guarantee that language model interfaces, IDE prompt surfaces, documentation code fences, and schema snapshots remain in 100% synchronization without behavioral drift, Quorch enforces an automated static AST gate (`scripts/check_prompt_surface.py`):
 
 1. **P1 (Docstring & Args: Completeness)**: AST verification ensuring all FastMCP tools have complete Google-style `Args:` sections with non-empty descriptions (>= 8 characters) covering all signature parameters.
 2. **P2 (Schema Snapshot Freshness & Descriptions)**: Envelope metadata validation against `tool_surface_constants` and verification that every parameter in `docs/architecture/ide_tool_schemas.json` has an explicit description.

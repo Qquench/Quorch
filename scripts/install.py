@@ -4,7 +4,7 @@
 # Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
 
 """
-Quench Dev Orchestrator (quorch) - 跨平台自适应安装与环境引导脚本
+Quorch Dev Orchestrator (quorch) - 跨平台自适应安装与环境引导脚本
 Cross-platform adaptive installation and configuration bootstrapping tool.
 
 支持功能：
@@ -550,7 +550,7 @@ def run_smoke_test(plugin_dir: str, python_exe: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Quench Dev Orchestrator (quorch) 跨平台安装配置引导脚手架"
+        description="Quorch Dev Orchestrator (quorch) 跨平台安装配置引导脚手架"
     )
     parser.add_argument(
         "--preflight",
@@ -598,7 +598,7 @@ def main() -> int:
     parser.add_argument(
         "--install-git-hook",
         action="store_true",
-        help="自动将 Quench Git Pre-commit Guard 部署至目标项目的 .git/hooks/pre-commit",
+        help="自动将 Quorch Git Pre-commit Guard 部署至目标项目的 .git/hooks/pre-commit",
     )
     parser.add_argument(
         "--repo-root",
@@ -621,7 +621,7 @@ def main() -> int:
     python_exe = detect_python_executable(repo_root)
 
     print("=" * 65)
-    print("🚀 Quench Dev Orchestrator (quorch) 安装引导中心")
+    print("🚀 Quorch Dev Orchestrator (quorch) 安装引导中心")
     print("=" * 65)
     print(f"• 代码仓库根目录: {repo_root}")
     print(f"• 插件源码目录:   {plugin_dir}")
@@ -683,7 +683,7 @@ def main() -> int:
 
     print("-" * 65)
     if smoke_ok:
-        print("🎉 恭喜！Quench Dev Orchestrator 插件已在当前环境成功就绪！")
+        print("🎉 恭喜！Quorch Dev Orchestrator 插件已在当前环境成功就绪！")
         if args.global_install:
             home = os.path.expanduser("~")
             global_config = os.path.join(home, ".gemini", "config")

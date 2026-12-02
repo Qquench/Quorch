@@ -1,4 +1,4 @@
-# Quench Dev-Orchestrator (`quorch`)
+# Quorch Dev-Orchestrator (`quorch`)
 
 [English](README.md) | [简体中文](README_zh.md)
 
@@ -7,7 +7,7 @@
 [![FastMCP: >=2.0](https://img.shields.io/badge/FastMCP-2.0+-orange.svg)](https://github.com/jlowin/fastmcp)
 [![CI](https://github.com/Qquench/Quorch/actions/workflows/ci.yml/badge.svg)](https://github.com/Qquench/Quorch/actions/workflows/ci.yml)
 
-> **Deterministic physical guardrails and dual-mode governance for AI coding agents.**  
+> **Deterministic physical guardrails and dual-mode governance for AI coding agents** (*Part of the Quench ecosystem*).  
 > *Stop scope creep before it hits disk. Block verbal "done" claims without real test assertions.*
 
 ---
@@ -54,7 +54,7 @@ The installer detects or provisions a Python virtual environment, validates depe
 python <path-to-quorch>/plugins/quench-dev-tasks/scripts/init_project.py <path-to-your-project>
 ```
 
-This creates `.agents/plugins.json`, `.agents/quench_stack.yaml`, and `docs/dev_tasks/` in your project.
+This creates `.agents/plugins.json`, `.agents/quench_stack.yaml`, and `docs/dev_tasks/` in your project. *(Note: `quench-dev-tasks` and `quench_stack.yaml` are retained as stable historical technical identifiers for the Quorch governance package and configuration.)*
 
 ### 3. One-Line Starter Prompts (No Ceremonial Prompting Needed)
 

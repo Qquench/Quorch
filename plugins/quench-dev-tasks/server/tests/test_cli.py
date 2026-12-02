@@ -35,7 +35,7 @@ def test_cli_status_basic(tmp_path, capsys):
     assert code == 0
 
     captured = capsys.readouterr()
-    assert "Quench 任务状态看板" in captured.out
+    assert "Quorch 任务状态看板" in captured.out
     assert "CliStatusTest" in captured.out
 
 
@@ -45,7 +45,7 @@ def test_cli_check_command(tmp_path, capsys):
     proj.mkdir()
 
     code = cli.main(["check", "-w", str(proj)])
-    # 因为 proj 不是标准 Git 和 Quench 项目，check 应返回 1
+    # 因为 proj 不是标准 Git 和 Quorch 项目，check 应返回 1
     assert code == 1
 
     captured = capsys.readouterr()
@@ -106,6 +106,7 @@ def test_cli_help_and_default(capsys):
     code = cli.main(["--help"])
     assert code == 0
     captured = capsys.readouterr()
-    assert "quench" in captured.out
+    assert "quorch" in captured.out
+    assert "Quorch" in captured.out
     assert "status" in captured.out
     assert "archive" in captured.out

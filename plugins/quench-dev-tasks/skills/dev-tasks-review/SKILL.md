@@ -3,7 +3,7 @@ name: dev-tasks-review
 description: Guides senior architecture reviewer models (Reviewer) or architecture planners in code review, drafting architectural evolution DevTasks, and grading defect & resilience quality. Use when reviewing architecture, assessing refactoring plans, or escalating from executor models.
 ---
 
-# Quench Architecture & Task Review Guide (架构与任务审查指南)
+# Quorch Architecture & Task Review Guide (架构与任务审查指南)
 
 This guide directs senior architecture reviewers and strategic planners (the user-allocated Strategic Reviewer model) on how to conduct rigorous, context-grounded engineering reviews and DevTask decomposition.
 

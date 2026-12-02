@@ -1,12 +1,12 @@
-# Quench Configuration Guide (`quench_stack.yaml`)
+# Quorch Configuration Guide (`quench_stack.yaml`)
 
-This document provides a comprehensive reference for configuring **Quench Dev-Orchestrator (`quorch`)** in your repository via `.agents/quench_stack.yaml`.
+This document provides a comprehensive reference for configuring **Quorch Dev-Orchestrator (`quorch`)** in your repository via `.agents/quench_stack.yaml`.
 
 ---
 
 ## 1. Overview & Architecture
 
-Every repository governed by Quench defines its rules, constraints, and model routing in `.agents/quench_stack.yaml`.  
+Every repository governed by Quorch defines its rules, constraints, and model routing in `.agents/quench_stack.yaml`.  
 This manifest completely decouples the governance engine from specific project business logic and programming languages.
 
 ```text
@@ -52,7 +52,7 @@ constraints:
 
 ## 4. Governance Boundaries & Fast-Track Tiers
 
-Quench employs a **3-tier defense** against unauthorized modifications:
+Quorch employs a **3-tier defense** against unauthorized modifications:
 
 ```yaml
 # Layer 1: Static Whitelist (Glob patterns exempt from task state-machine checks)
@@ -149,7 +149,7 @@ reviewer_engine:
 
 ### Declarative Provider Configuration (Vendor-Neutral)
 
-To maintain absolute vendor neutrality and guard against rapidly obsolescing model names, Quench does not maintain hardcoded vendor presets, default models, or alias mappings. All models and endpoints are configured declaratively in `quench_stack.yaml`:
+To maintain absolute vendor neutrality and guard against rapidly obsolescing model names, Quorch does not maintain hardcoded vendor presets, default models, or alias mappings. All models and endpoints are configured declaratively in `quench_stack.yaml`:
 
 - **`provider: "none"`**: Completely disables external API calls; routes to native IDE subagents or manual review cards.
 - **`provider: "custom"` (or any provider label)**: Connects to any OpenAI-compatible `/chat/completions` endpoint.
@@ -161,7 +161,7 @@ To maintain absolute vendor neutrality and guard against rapidly obsolescing mod
 
 ## 6. Observability & Thinking Stream Logs
 
-When external reasoning models stream Chain-of-Thought thoughts, Quench automatically:
+When external reasoning models stream Chain-of-Thought thoughts, Quorch automatically:
 1. Streams task refinement and consultation thoughts into `.agents/logs/reviewer/YYYYMMDD_NNN_<slug>.log`;
 2. Enforces a **1024KB hard cap** with automated single-backup rotation (`*.log.1`);
 3. Performs streaming regex redaction across chunk boundaries (masking API keys, secrets, and private tokens);
@@ -211,17 +211,17 @@ You can verify your configuration and test your Reviewer Engine connectivity fro
 
 ```bash
 # Verify environment and quench_stack.yaml syntax
-quench check
+quorch check
 
 # Test Reviewer Engine connectivity, API key validity, and latency
-quench check-engine
+quorch check-engine
 ```
 
 ---
 
 ## 9. Dynamic Runtime Mode (`.quench_runtime_mode.json`)
 
-Quench v1.25+ supports dynamic orchestration mode switching without restarting the MCP server or modifying git-tracked configuration. Runtime state is stored locally in `.quench_runtime_mode.json`:
+Quorch v1.25+ supports dynamic orchestration mode switching without restarting the MCP server or modifying git-tracked configuration. Runtime state is stored locally in `.quench_runtime_mode.json`:
 
 | Field | Type | Values | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -234,7 +234,7 @@ Switching can be executed dynamically via `dev_tasks_status(workspace_root=".", 
 
 ## 10. Multi-Layer Configuration Hierarchy & User Global Defaults
 
-Quench resolves configuration through a 4-tier inheritance tree (ordered from lowest to highest priority):
+Quorch resolves configuration through a 4-tier inheritance tree (ordered from lowest to highest priority):
 
 1. **L0: Code Baseline**: Default fallbacks defined within `ReviewerEngineConfig` (`reasoning_effort: "high"`).
 2. **L1: Project Baseline (`.agents/quench_stack.yaml`)**: Git-tracked team SSOT manifest.

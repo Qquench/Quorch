@@ -2,7 +2,7 @@
 
 > Dual-Model Orchestration & Task Governance Suite for Modern AI IDEs (Google Antigravity, Cursor, Windsurf, Claude Code).
 
-This directory contains the source implementation of the `quench-dev-tasks` plugin and FastMCP governance server.
+This directory contains the source implementation of the core governance package for **Quorch** and its FastMCP governance server (`quench-dev-tasks` is retained as the stable technical package identifier).
 
 - **Architecture & Tooling Specification**: See [`dev_tasks_mcp_specification.md`](../../dev_tasks_mcp_specification.md)
 - **Project Documentation & Quick Start**: See root [`README.md`](../../README.md)

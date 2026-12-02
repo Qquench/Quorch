@@ -1,4 +1,4 @@
-# Quench Dev-Orchestrator (`quorch`)
+# Quorch Dev-Orchestrator (`quorch`)
 
 [English](README.md) | [简体中文](README_zh.md)
 
@@ -9,7 +9,7 @@
 [![FastMCP: >=2.0](https://img.shields.io/badge/FastMCP-2.0+-orange.svg)](https://github.com/jlowin/fastmcp)
 [![CI](https://github.com/Qquench/Quorch/actions/workflows/ci.yml/badge.svg)](https://github.com/Qquench/Quorch/actions/workflows/ci.yml)
 
-> **面向 AI 编程智能体的确定性物理护栏与双模治理引擎**  
+> **面向 AI 编程智能体的确定性物理护栏与双模治理引擎**（隶属于 Quench 生态 / *Part of the Quench ecosystem*）。  
 > *把“防越界”和“防假完成”落到物理钩子与测试对账上，而不是靠口头叮嘱模型自觉。*
 
 ---
@@ -56,7 +56,7 @@ python scripts/install.py
 python <quorch路径>/plugins/quench-dev-tasks/scripts/init_project.py <目标项目根路径>
 ```
 
-执行后会在目标项目中生成 `.agents/plugins.json`、`.agents/quench_stack.yaml` 与 `docs/dev_tasks/`。
+执行后会在目标项目中生成 `.agents/plugins.json`、`.agents/quench_stack.yaml` 与 `docs/dev_tasks/`。（注：`quench-dev-tasks` 与 `quench_stack.yaml` 为向后兼容而保留的历史稳定技术标识，产品名称统一为 Quorch。）
 
 ### 3. 一句话日常启动（无需写长提示词）
 

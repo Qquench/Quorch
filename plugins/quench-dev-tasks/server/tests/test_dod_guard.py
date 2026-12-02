@@ -465,7 +465,7 @@ def test_cmd_check_engine_success(git_workspace, monkeypatch, capsys):
     exit_code_plain = cmd_check_engine(ws, plain=True, as_json=False)
     assert exit_code_plain == 0
     captured_plain = capsys.readouterr()
-    assert "Quench ReviewerEngine 体检报告" in captured_plain.out
+    assert "Quorch ReviewerEngine 体检报告" in captured_plain.out
     assert "已配置 (sk-a****7890)" in captured_plain.out
     assert "连通正常" in captured_plain.out
 

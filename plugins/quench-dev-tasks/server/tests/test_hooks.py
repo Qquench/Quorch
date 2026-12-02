@@ -88,6 +88,7 @@ def test_file_scope_guard_no_active_task_triggers_ask(tmp_path):
     })
     assert res["decision"] == "force_ask"
     assert "未纳管代码修改确认" in res["reason"]
+    assert "No Quorch task is currently in" in res["reason"]
     assert "Adjust core business logic" in res["reason"]
 
 
@@ -274,7 +275,7 @@ def test_context_injector(tmp_path):
     assert "injectSteps" in res
     assert len(res["injectSteps"]) == 1
     msg = res["injectSteps"][0]["ephemeralMessage"]
-    assert "Quench DevTasks 上下文守卫" in msg
+    assert "Quorch DevTasks 上下文守卫" in msg
     assert "Task 1.1 — 核心模块开发" in msg
 
 

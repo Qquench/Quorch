@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Quench Cursor Rules Exporter.
+"""Quorch Cursor Rules Exporter.
 
 从 rules/dev-tasks-discipline.md 动态提取精炼的核心纪律 Prompt，
 并自动输出为兼容旧版 Cursor 的 .cursorrules 与兼容最新 Cursor MDC 规范的
@@ -23,10 +23,10 @@ if sys.version_info >= (3, 7):
     except Exception:
         pass
 
-DEFAULT_FALLBACK_RULES = """# Quench DevTasks Core Developer Discipline / 核心常驻开发纪律 (Cursor Agent Guidelines)
+DEFAULT_FALLBACK_RULES = """# Quorch DevTasks Core Developer Discipline / 核心常驻开发纪律 (Cursor Agent Guidelines)
 
-As an AI coding assistant operating within a Quench-governed project, you MUST strictly adhere to the following core disciplines:
-（作为在接入 Quench 治理体系项目中工作的 AI 编程助手，你必须严格执行以下核心纪律约束：）
+As an AI coding assistant operating within a Quorch-governed project, you MUST strictly adhere to the following core disciplines:
+（作为在接入 Quorch 治理体系项目中工作的 AI 编程助手，你必须严格执行以下核心纪律约束：）
 
 ## 1. Task Status & Checkout Discipline / 任务状态与领单纪律
 - **No Unmanaged Code Modification / 严禁擅自修改生产代码**：Do NOT modify any production source code before checking out a task (status MUST be `🔨 执行中`). （在未检出任务，状态未处于 `🔨 执行中` 前，严禁修改任何生产源代码。）
@@ -44,7 +44,7 @@ As an AI coding assistant operating within a Quench-governed project, you MUST s
 
 
 class RulesExporter:
-    """Extract Quench resident discipline and render as Cursor rules. / 提取 Quench 常驻纪律并渲染为 Cursor 规范配置。"""
+    """Extract Quorch resident discipline and render as Cursor rules. / 提取 Quorch 常驻纪律并渲染为 Cursor 规范配置。"""
 
     @staticmethod
     def resolve_discipline_path(discipline_path: str | None = None) -> str:
@@ -88,8 +88,8 @@ class RulesExporter:
                 return DEFAULT_FALLBACK_RULES.strip()
 
             header = (
-                "# Quench DevTasks 核心常驻开发纪律 (Cursor Agent Guidelines)\n\n"
-                "> 本文件由 Quench Rules Exporter 自动从 rules/dev-tasks-discipline.md 提取生成。\n\n"
+                "# Quorch DevTasks 核心常驻开发纪律 (Cursor Agent Guidelines)\n\n"
+                "> 本文件由 Quorch Rules Exporter 自动从 rules/dev-tasks-discipline.md 提取生成。\n\n"
             )
             rules_body = [
                 header,
@@ -159,7 +159,7 @@ class RulesExporter:
 
         mdc_content = (
             "---\n"
-            "description: Quench 任务治理体系开发纪律与代码管控规范\n"
+            "description: Quorch 任务治理体系开发纪律与代码管控规范\n"
             'globs: "*"\n'
             "alwaysApply: true\n"
             "---\n\n"
@@ -219,7 +219,7 @@ class RulesExporter:
         if os.path.isfile(mdc_path):
             expected_mdc = (
                 "---\n"
-                "description: Quench 任务治理体系开发纪律与代码管控规范\n"
+                "description: Quorch 任务治理体系开发纪律与代码管控规范\n"
                 'globs: "*"\n'
                 "alwaysApply: true\n"
                 "---\n\n"
@@ -244,7 +244,7 @@ class RulesExporter:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Quench Cursor Rules Exporter: 导出并生成 Cursor 原生规则与 MDC 规范文件。"
+        description="Quorch Cursor Rules Exporter: 导出并生成 Cursor 原生规则与 MDC 规范文件。"
     )
     parser.add_argument(
         "--dest",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Quench Dev Orchestrator (quorch) - 统一轻量 CLI 命令行工具.
+"""Quorch Dev Orchestrator (quorch) - 统一轻量 CLI 命令行工具.
 
 为开发者提供非 AI 交互入口，支持在终端中直接进行任务状态巡检 (status)、
 环境体检 (check)、项目快速接入 (init) 以及任务封板归档 (archive)。
@@ -107,7 +107,7 @@ def cmd_status(workspace_root: str, plain: bool = False) -> int:
     bypass = st.get("session_bypass")
 
     print(c.bold("\n======================================================="))
-    print(c.bold(f"  Quench 任务状态看板 — [{project_name}]"))
+    print(c.bold(f"  Quorch 任务状态看板 — [{project_name}]"))
     print(c.bold("======================================================="))
     print(f"📁 任务目录: {c.cyan(dev_tasks_dir)}")
 
@@ -270,7 +270,7 @@ def cmd_check_engine(
 
     # 人类可读终端模式
     print(c.bold("\n======================================================="))
-    print(c.bold("  Quench ReviewerEngine 体检报告"))
+    print(c.bold("  Quorch ReviewerEngine 体检报告"))
     print(c.bold("======================================================="))
     print(f"📄 Config Source   : {c.cyan(source_label)}")
     print(f"⚙️  Provider       : {c.cyan(provider)}")
@@ -478,8 +478,8 @@ def cmd_reviewer_debug(
 def main(argv: Optional[List[str]] = None) -> int:
     """CLI 统一主入口。返回进程退出码。"""
     parser = argparse.ArgumentParser(
-        prog="quench",
-        description="Quench Dev Orchestrator (quorch) 命令行工具中心",
+        prog="quorch",
+        description="Quorch Dev Orchestrator (quorch) 命令行工具中心",
     )
     parser.add_argument(
         "-w",
@@ -527,7 +527,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_check_engine.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="以单行 JSON 输出")
 
     # 4. init
-    p_init = subparsers.add_parser("init", help="初始化目标项目接入 Quench 治理体系")
+    p_init = subparsers.add_parser("init", help="初始化目标项目接入 Quorch 治理体系")
     p_init.add_argument(
         "project_root", nargs="?", default=".", help="目标项目目录（默认当前目录）"
     )
@@ -543,7 +543,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_init.add_argument(
         "--install-git-hook",
         action="store_true",
-        help="自动将 Quench Git Pre-commit Guard 部署至目标项目",
+        help="自动将 Quorch Git Pre-commit Guard 部署至目标项目",
     )
     p_init.add_argument(
         "--force", action="store_true", help="强制覆盖已有的配置文件"

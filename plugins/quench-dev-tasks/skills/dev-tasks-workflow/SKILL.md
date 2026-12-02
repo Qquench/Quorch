@@ -1,11 +1,11 @@
 ---
 name: dev-tasks-workflow
-description: Guides how to adhere to the Quench DevTasks state machine lifecycle in development. Covers session startup protocols, six core field specifications, and task granularity guidelines. Use when inspecting task progress, checking out tasks, completing deliveries, or transitioning states.
+description: Guides how to adhere to the Quorch DevTasks state machine lifecycle in development. Covers session startup protocols, six core field specifications, and task granularity guidelines. Use when inspecting task progress, checking out tasks, completing deliveries, or transitioning states.
 ---
 
-# Quench Dev-Tasks Workflow Guide (开发任务工作流指南)
+# Quorch Dev-Tasks Workflow Guide (开发任务工作流指南)
 
-This guide directs everyday development runners (agile execution models) on how to operate efficiently within the Quench task governance framework.
+This guide directs everyday development runners (agile execution models) on how to operate efficiently within the Quorch task governance framework.
 
 ---
 
@@ -107,7 +107,7 @@ Every DevTask must contain the standard six core fields (bilingual headings supp
 
 ## 4. MCP Tools Cheatsheet (MCP 工具调用速查)
 
-The Quench DevTasks MCP Server exposes 16 specialized tools (full specification in [`dev_tasks_mcp_specification.md`](../../../../dev_tasks_mcp_specification.md)):
+The Quorch DevTasks MCP Server exposes 16 specialized tools (full specification in [`dev_tasks_mcp_specification.md`](../../../../dev_tasks_mcp_specification.md)):
 
 | Tool Name | Purpose | Usage Timing |
 | :--- | :--- | :--- |

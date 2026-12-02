@@ -1,15 +1,15 @@
 # External Executor Onboarding Guide (外部执行器接入指南)
 
-> This document defines the engineering standards and protocol invariants for integrating external AI executors (Claude Code, OpenAI Codex CLI, Antigravity, Cursor, Windsurf, and custom autonomous agents) into the **Quench DevTasks Governance Ecosystem (`quorch`)**.
+> This document defines the engineering standards and protocol invariants for integrating external AI executors (Claude Code, OpenAI Codex CLI, Antigravity, Cursor, Windsurf, and custom autonomous agents) into the **Quorch DevTasks Governance Ecosystem (`quorch`)**.
 
 ---
 
 ## 1. Architecture Overview & Core Invariants
 
-The Quench DevTasks architecture enforces strict engineering discipline on automated and human-assisted development workflows. All external executors participating in code generation, refactoring, or reviewing within a Quench-governed workspace are bound by five core architectural constraints:
+The Quorch DevTasks architecture enforces strict engineering discipline on automated and human-assisted development workflows. All external executors participating in code generation, refactoring, or reviewing within a Quorch-governed workspace are bound by five core architectural constraints:
 
 1. **INV-1: Single-Core Serial Execution**: Globally, at most one task may be in the `🔨 In Progress` (`🔨 执行中`) status at any time, secured by cross-process file-locking.
-2. **INV-2: MCP-Only State Machine**: Task states can only transition through authenticated Quench FastMCP tool invocations. Markdown task status headings must never be hand-edited or synthesized by agent file edits.
+2. **INV-2: MCP-Only State Machine**: Task states can only transition through authenticated Quorch FastMCP tool invocations. Markdown task status headings must never be hand-edited or synthesized by agent file edits.
 3. **INV-3: Anti-Roleplay Hard Stop**: Execution models (Runners) must never roleplay or simulate Reviewer models in-context. Degraded review outputs must maintain empty findings (`findings == ""`).
 4. **INV-4: Stdio Channel Purity**: When running over standard input/output (`stdio`), `stdout` is strictly reserved for JSON-RPC protocol frames. Diagnostics, telemetry, and debugging notices must be directed exclusively to `stderr` or structured log files.
 5. **INV-9: Single Provider Egress**: All architectural evaluations and reasoning must pass through the governed `ReviewerClient` adapter pipeline. Raw, unmonitored HTTP/API script calls bypassing the governance layer are intercepted.
@@ -20,7 +20,7 @@ The Quench DevTasks architecture enforces strict engineering discipline on autom
 
 ### 2.1 Python Runtime Setup
 
-Quench FastMCP server requires Python 3.12+ in a dedicated virtual environment.
+Quorch FastMCP server requires Python 3.12+ in a dedicated virtual environment.
 
 ```bash
 # Initialize and activate project virtual environment
@@ -65,7 +65,7 @@ In v1.25+, the client configuration declares a unified server entry, and capabil
 - Single-role sessions or multi-agent topologies are governed by dynamic runtime contracts without needing hard-coded process-level environment splits.
 
 > 🛡️ **Explicit Non-Security Boundary Declaration (非安全边界声明)**:  
-> Role declarations and verdict logs are **collaborative convenience and operational hygiene mechanisms**, NOT hardened cryptographic or operating system security boundaries. Quench does not sandbox unconfined hostile subprocesses. Verdict audit logs provide structured replayability and accidental degradation detection rather than adversarial zero-trust proofs.
+> Role declarations and verdict logs are **collaborative convenience and operational hygiene mechanisms**, NOT hardened cryptographic or operating system security boundaries. Quorch does not sandbox unconfined hostile subprocesses. Verdict audit logs provide structured replayability and accidental degradation detection rather than adversarial zero-trust proofs.
 
 ### 2.3 Envelope Routing & Dispatch Contracts (信封路由与调度契约)
 
@@ -106,7 +106,7 @@ When spawned by an IDE or CLI harness as a stdio child process:
 
 ## 4. The 16 FastMCP Tools Reference
 
-The Quench DevTasks MCP server exposes exactly 16 specialized tools:
+The Quorch DevTasks MCP server exposes exactly 16 specialized tools:
 
 | # | Tool Name | Scope / Role Hint | Primary Function |
 |---|-----------|-------------------|------------------|
@@ -223,7 +223,7 @@ For deep architectural review or large refactoring proposals, use asynchronous j
 For architectural reviews and guidance, submit jobs via `dev_reviewer_submit` and poll via `dev_reviewer_poll`.
 
 ### 6.3 Anti-Forgery Protection
-Quench enforces physical defenses against fabricated or roleplayed reviews:
+Quorch enforces physical defenses against fabricated or roleplayed reviews:
 - When no valid Reviewer engine is configured (`provider: none`), review calls return `status: degraded`, `degraded_reason: reviewer_not_configured`, and empty findings (`findings: ""`).
 - When the runner model profile and reviewer profile are identical (homogeneous identity), `self_verification_warning` is tagged to flag homogeneous bias.
 - Reviewer outputs are recorded to append-only audit sinks (`VerdictAuditSink`), preserving chronological integrity.

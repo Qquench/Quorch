@@ -70,7 +70,7 @@ def test_export_cursorrules_and_mdc(tmp_path):
     # 检查 .cursorrules
     with open(legacy_path, "r", encoding="utf-8") as f:
         legacy_content = f.read()
-    assert "Quench" in legacy_content
+    assert "Quorch" in legacy_content
     assert "call_mcp_tool" in legacy_content
     assert "Zero CLI Bypass" in legacy_content or "绕过 MCP" in legacy_content
     assert "---" not in legacy_content[:10]  # legacy rules 无需 YAML frontmatter
@@ -81,7 +81,7 @@ def test_export_cursorrules_and_mdc(tmp_path):
     assert mdc_content.startswith("---\n")
     assert "alwaysApply: true" in mdc_content
     assert 'globs: "*"' in mdc_content
-    assert "Quench" in mdc_content
+    assert "Quorch" in mdc_content
     assert "call_mcp_tool" in mdc_content
     assert "Zero CLI Bypass" in mdc_content or "绕过 MCP" in mdc_content
 
@@ -100,12 +100,12 @@ def test_export_idempotent_and_force(tmp_path):
     with open(legacy_path, "r", encoding="utf-8") as f:
         assert f.read() == "custom user rules\n"
 
-    # 2. force=True，应被覆盖为 Quench 规范
+    # 2. force=True，应被覆盖为 Quorch 规范
     RulesExporter.export_cursorrules(None, legacy_path, force=True)
     with open(legacy_path, "r", encoding="utf-8") as f:
         overwritten = f.read()
     assert "custom user rules" not in overwritten
-    assert "Quench" in overwritten
+    assert "Quorch" in overwritten
 
 
 def test_rules_exporter_cli(tmp_path):

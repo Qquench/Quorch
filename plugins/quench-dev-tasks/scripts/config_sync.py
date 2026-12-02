@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Quench DevTasks 跨仓库自适应配置同步与运行时静默自愈模块。
+"""Quorch DevTasks 跨仓库自适应配置同步与运行时静默自愈模块。
 
 功能：
 1. 毫秒级比对模板 (mcp_config.json.template, hooks.json.template) 与生成物的同步状态；
@@ -439,18 +439,18 @@ def auto_heal_configs(
                 )
 
         if not quiet:
-            print(f"[Quench] 运行时配置自愈完成: 已同步 {len(affected)} 个配置文件。")
+            print(f"[Quorch] 运行时配置自愈完成: 已同步 {len(affected)} 个配置文件。")
         return True, affected
     except Exception as e:
         if not quiet:
-            print(f"[Quench] 警告: 运行时配置自愈遇到异常: {e}", file=sys.stderr)
+            print(f"[Quorch] 警告: 运行时配置自愈遇到异常: {e}", file=sys.stderr)
         return False, []
 
 
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Quench DevTasks 跨仓配置同步与自愈")
+    parser = argparse.ArgumentParser(description="Quorch DevTasks 跨仓配置同步与自愈")
     parser.add_argument("--workspace-root", default=None, help="目标工作区根路径")
     parser.add_argument("--force", action="store_true", help="强制覆盖渲染")
     args = parser.parse_args()
@@ -461,6 +461,6 @@ if __name__ == "__main__":
         force=args.force,
     )
     if not healed:
-        print("[Quench] 配置文件已是最新，无需刷新。")
+        print("[Quorch] 配置文件已是最新，无需刷新。")
     else:
-        print(f"[Quench] 已更新文件: {affected}")
+        print(f"[Quorch] 已更新文件: {affected}")

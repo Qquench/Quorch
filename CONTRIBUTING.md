@@ -1,6 +1,6 @@
-# Contributing to Quench Dev-Orchestrator (`quorch`)
+# Contributing to Quorch Dev-Orchestrator (`quorch`)
 
-Thank you for your interest in contributing to **Quench Dev-Orchestrator**! We welcome bug fixes, feature enhancements, documentation improvements, and architectural suggestions.
+Thank you for your interest in contributing to **Quorch Dev-Orchestrator**! We welcome bug fixes, feature enhancements, documentation improvements, and architectural suggestions.
 
 > [!TIP]
 > **Author's Transparency Note on Cross-Tool & Cross-Platform Integrations**:  
@@ -58,7 +58,7 @@ All non-trivial changes should be planned using standard DevTasks containing the
 - **DoD Verification Commands** (`#### [DoD Verification Commands]`): Concrete test commands that must be executed and pass.
 
 > [!NOTE]
-> Quench natively supports bilingual field headings (e.g., `#### [Affected Files]` and `#### 【涉及文件】` are completely interchangeable).
+> Quorch natively supports bilingual field headings (e.g., `#### [Affected Files]` and `#### 【涉及文件】` are completely interchangeable).
 
 ### 2. Test-Driven Development (TDD)
 - **Zero Regression**: All existing 1,300+ tests must continue to pass 100%.

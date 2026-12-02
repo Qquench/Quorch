@@ -208,7 +208,7 @@ def test_quench_stack_architecture_doc_path_and_resolution():
 
     # 3. 验证 build_static_system_prefix 成功挂载该架构设计文档
     prefix = PromptAssembler.build_static_system_prefix(ws_root, config)
-    assert "Quench Dev-Orchestrator — System Architecture" in prefix
+    assert "Quorch Dev-Orchestrator — System Architecture" in prefix
     assert "docs/architecture/README.md" in prefix
 
 

@@ -136,8 +136,8 @@ def test_install_git_pre_commit_hook_chain_append(tmp_path):
     # 原有内容必须被完整保留
     assert "running lint-staged" in merged
     assert "npm run lint-staged" in merged
-    # 追加的 Quench 守卫必须存在
-    assert "# === Quench Git Pre-commit Guard Injection ===" in merged
+    # 追加的 Quorch 守卫必须存在
+    assert "# === Quorch Git Pre-commit Guard Injection ===" in merged
     assert "git_pre_commit_guard.py" in merged
 
 
@@ -158,7 +158,7 @@ def test_install_git_pre_commit_hook_force(tmp_path):
         content = f.read()
 
     assert "legacy hook" not in content
-    assert "Quench Git Pre-commit Guard Shim" in content
+    assert "Quorch Git Pre-commit Guard Shim" in content
 
 
 def test_install_git_pre_commit_hook_idempotent(tmp_path):
@@ -181,7 +181,7 @@ def test_install_git_pre_commit_hook_idempotent(tmp_path):
         twice = f.read()
 
     assert once == twice
-    assert twice.count("Quench Git Pre-commit Guard Injection") == 1
+    assert twice.count("Quorch Git Pre-commit Guard Injection") == 1
 
 
 def test_init_project_cursor_and_all_modes(tmp_path):

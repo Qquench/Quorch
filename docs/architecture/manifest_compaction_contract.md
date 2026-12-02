@@ -1,7 +1,7 @@
 # Manifest Compaction & Generational Archiving Contract (清单分代归档架构契约)
 
 > **文档版本**: 1.0 (Phase 0 契约冻结)  
-> **适用范围**: Quench Dev-Orchestrator 治理微内核权威清单 (`.agents/.quorch/manifest.json`)  
+> **适用范围**: Quorch Dev-Orchestrator 治理微内核权威清单 (`.agents/.quorch/manifest.json`)  
 > **制定背景**: 经资深架构 Reviewer 红队审查，为防止未来清单规模扩大后进行分代压缩时击穿治理不变量，在具体实现前将四项核心架构约束进行不可变冻结。
 
 ---

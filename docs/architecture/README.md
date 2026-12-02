@@ -1,4 +1,4 @@
-# Quench Dev-Orchestrator — System Architecture
+# Quorch Dev-Orchestrator — System Architecture
 
 > **Document Type**: Architecture SSOT (High-Level System Design)  
 > **Scope**: Answers *Why* (design philosophy) and *Topology* (components, lifecycles, invariants).  
@@ -10,9 +10,9 @@
 
 ### 0.1 Trust Model & Non-Security Boundary Declaration
 
-Quench governance enforces **operational hygiene, collaborative consensus, and workflow reliability**, rather than cryptographic or hostile-process isolation:
+Quorch governance enforces **operational hygiene, collaborative consensus, and workflow reliability**, rather than cryptographic or hostile-process isolation:
 - **Collaborative Hygiene**: Role declarations, verdict audit logs, and whitelist guards are mechanisms to prevent accidental developer errors, state drift, and AI hallucination loops.
-- **Process Boundaries**: Quench does NOT sandbox unconfined hostile operating system subprocesses. Security must be established via host operating system controls, containerization, and repository permissions.
+- **Process Boundaries**: Quorch does NOT sandbox unconfined hostile operating system subprocesses. Security must be established via host operating system controls, containerization, and repository permissions.
 - **Audit Trails**: Verdict logs (`verdicts.jsonl`) provide structured replayability and accidental degradation detection rather than zero-trust cryptographic proofs.
 
 ---
@@ -21,7 +21,7 @@ Quench governance enforces **operational hygiene, collaborative consensus, and w
 
 ### 1.1 The Dual-Model Decoupling Philosophy
 
-Modern AI-assisted development faces an irreconcilable tension: **frontier reasoning models** (capable of deep architectural analysis) are expensive; **agile runner models** (cheap, fast) lack the depth for complex contract design. Quench resolves this by enforcing an **explicit, tool-enforced role separation**:
+Modern AI-assisted development faces an irreconcilable tension: **frontier reasoning models** (capable of deep architectural analysis) are expensive; **agile runner models** (cheap, fast) lack the depth for complex contract design. Quorch resolves this by enforcing an **explicit, tool-enforced role separation**:
 
 | Role | Model Tier | Responsibility |
 |------|-----------|----------------|
@@ -32,7 +32,7 @@ The Reviewer is never called for routine implementation. The Runner is never all
 
 ### 1.2 Soft Constraints → Physical Hard Gateways
 
-A core design axiom: **verbal promises are not guarantees**. Every critical invariant in Quench is backed by a physical enforcement mechanism:
+A core design axiom: **verbal promises are not guarantees**. Every critical invariant in Quorch is backed by a physical enforcement mechanism:
 
 - "Don't touch out-of-scope files" → `PreToolUse` hook intercepts at the OS level  
 - "Only one task at a time" → cross-process `filelock` on the manifest  
@@ -41,7 +41,7 @@ A core design axiom: **verbal promises are not guarantees**. Every critical inva
 
 ### 1.3 Dual-Mode Orchestration & Autopilot Harness (双模编排与 Autopilot 接力棒)
 
-To adapt to both single-model agile development and multi-agent team workflows, Quench v1.25+ establishes a dual-mode orchestration topology:
+To adapt to both single-model agile development and multi-agent team workflows, Quorch v1.25+ establishes a dual-mode orchestration topology:
 
 1. **Standard Mode (`standard`)**:
    - Primary IDE session acts as the agile **Runner**, executing sequential task implementations.
@@ -154,7 +154,7 @@ To adapt to both single-model agile development and multi-agent team workflows, 
 
 ### 3.2 Physical Interception & Workspace Scope Reconciliation
 
-Quench provides defense-in-depth against unauthorized source code modifications across both native IDE hosts and headless/external runners (Codex CLI, Claude Code):
+Quorch provides defense-in-depth against unauthorized source code modifications across both native IDE hosts and headless/external runners (Codex CLI, Claude Code):
 
 1. **PreToolUse Hook Interception (IDE Host)**:
 
@@ -186,7 +186,7 @@ Latency target: **< 50ms** per hook invocation.
 
 ### 3.3 Unified Asynchronous Reviewer Job Pipeline
 
-Quench establishes a unified asynchronous Reviewer execution path, converging all heavy reasoning onto a background worker daemon:
+Quorch establishes a unified asynchronous Reviewer execution path, converging all heavy reasoning onto a background worker daemon:
 
 1. **Unified Asynchronous Long-Running Jobs (`dev_reviewer_submit`, `dev_reviewer_poll`, `dev_reviewer_cancel`)**:
    Decouples architectural reasoning into detached background worker jobs with pre-flight fail-closed sandbox checks, context budget caps, durable `JobRecord` tracking, and strict tri-state discriminated union return contracts (prompt shim retired in v1.23, converging FastMCP surface to 16 tools):
@@ -227,7 +227,7 @@ V2 6-field non-terminal snapshot        Full structured verdict
 
 ### 3.3.1 W10 Exclusion Domain (锁原语豁免域)
 
-为了确保跨平台 CI 矩阵与高并发环境下的确定性运行，Quench 对 **W10 (零磁盘写入/Zero Disk Write)** 契约实施精确的作用域隔离：
+为了确保跨平台 CI 矩阵与高并发环境下的确定性运行，Quorch 对 **W10 (零磁盘写入/Zero Disk Write)** 契约实施精确的作用域隔离：
 - **业务状态域 (Business State Domain)**: 轮询、监控或只读推演调用期间，绝对禁止向磁盘刷入任何业务推演日志、审计条目或持久化任务快照；
 - **锁原语豁免域 (W10 Exclusion Domain)**: 进程间跨进程同步原语（如 Unix 环境下 `filelock` 创建的 `*.lock` 锁文件及已登记的无写漂移 inode 描述符）属于系统底层并发安全屏障，显式排除在业务写入审计之外，杜绝假红阻断。
 - **单次轮询作用域约束**: `_ExemptInodeTracker` 追踪器严格绑定单次 `dev_reviewer_poll` / `watch` 调用生命周期，严禁将其提升为全局或常驻单例，彻底杜绝内存与句柄泄漏。
@@ -240,7 +240,7 @@ DevTask specifications are strictly validated against the Six-Core-Field structu
 
 ### 3.5 Test Tiering Gate Contract (`tier1_fast` vs Full Regression)
 
-Quench enforces a bifurcated test execution contract designed for fast developer feedback loops while preserving full regression safety:
+Quorch enforces a bifurcated test execution contract designed for fast developer feedback loops while preserving full regression safety:
 
 1. **Tier-1 Fast Gate (`pytest -m tier1_fast`)**:
    - Executes the core fast regression suite within **≤ 5s** budget across Tier-1/Tier-2/Tier-3 foundation units (pure contracts, schema validators, path guards, fast CLI checks, formatters).
@@ -263,18 +263,18 @@ Quench enforces a bifurcated test execution contract designed for fast developer
      - **Tier-2 Dynamic Budget Envelope & Panic Line (单向下移 + 双向假红防护)**: Dynamic convergence envelope with single-directional ratcheting: $\text{Baseline}_{\text{next}} = \max(\text{TIER2\_ABSOLUTE\_FLOOR\_S}, \min(\text{Baseline}_{\text{prev}}, \text{robust\_estimate}))$, $\text{TIER2\_WARN\_S} = \text{Baseline}_{\text{next}} \times 1.15$, $\text{TIER2\_PANIC\_S} = \text{Baseline}_{\text{next}} \times 1.30$. Enforces 30s safety floor (`TIER2_ABSOLUTE_FLOOR_S = 30.0`), in-run 3-sample confirmation (`RATCHET_CONFIRM_ROUNDS = 3`), bidirectional false-red guard (`PANIC_DOWNGRADE_STREAK = 2`), and optional fail-safe sidecar (`.agents/bench/tier2_baseline.json`).
      - **Sample Variance Guard**: Sample Coefficient of Variation ($CV = \sigma / \mu \le 15\%$ with $ddof=1$ sample Bessel correction) with bounded 1-round retry (`MAX_CV_RETRY_ROUNDS = 1`).
      - **Dual-Layer Anti-Reentrancy Protection**: Subprocess isolation with `QUENCH_TEST_DURATION_BENCH_ACTIVE=quench-bench-v1` magic-value environment guard plus `--tier2` runner `--deselect` on contract test harness, preventing recursive test invocation or timing self-pollution.
-     - **Self-Repository Anchor**: Validates workspace root contains core Quench marker files (`docs/architecture/README.md` and `.agents/quench_stack.yaml`), failing closed in untrusted directories.
+     - **Self-Repository Anchor**: Validates workspace root contains core Quorch marker files (`docs/architecture/README.md` and `.agents/quench_stack.yaml`), failing closed in untrusted directories.
 
 ### 3.6 Prompt-Surface Contract Gate (P1~P5 AST Enforcement)
 
-To permanently guard against model prompt surface drift, IDE schema divergence, and stale documentation call examples, Quench implements `scripts/check_prompt_surface.py`:
+To permanently guard against model prompt surface drift, IDE schema divergence, and stale documentation call examples, Quorch implements `scripts/check_prompt_surface.py`:
 - **P1 (Docstring Completeness)**: AST verification guaranteeing all FastMCP tools have complete Google-style `Args:` sections.
 - **P2 (Snapshot Freshness & Descriptions)**: Asserts envelope metadata freshness and enforces that every tool parameter in `docs/architecture/ide_tool_schemas.json` has an informative description (≥ 8 chars).
 - **P3 (Live Documentation Hygiene)**: Rejects deprecated parameters in live documentation code blocks.
 - **P4 (Workspace Example Call Legality)**: AST check ensuring all markdown Python code fences call MCP tools with valid keywords, protected by R2 anti-self-lock exclusions (`docs/dev_tasks/`, `docs/archive/`).
 - **P5 (Historical Allowlist Exemption Discipline)**: Strictly enforces line-level exemption markers (`<!-- quench-prompt-surface:historical -->`) for audited historical references in `CHANGELOG.md` and compatibility guides.
 - **Pre-commit Guard Integration**: Physical intercept in `git_pre_commit_guard.py` before any commit touches code or documentation.
-- **Host Boundary**: This gate is active only in the Quench core repository; identified via strong anchor probes (`scripts/check_prompt_surface.py`, `scripts/check_test_tiering_invariants.py`, `scripts/check_test_duration_baselines.py`, `docs/architecture/ide_tool_schemas.json`). Downstream repositories that vendor the guard but lack strong anchors transparently `SKIP` with sub-millisecond overhead.
+- **Host Boundary**: This gate is active only in the Quorch core repository; identified via strong anchor probes (`scripts/check_prompt_surface.py`, `scripts/check_test_tiering_invariants.py`, `scripts/check_test_duration_baselines.py`, `docs/architecture/ide_tool_schemas.json`). Downstream repositories that vendor the guard but lack strong anchors transparently `SKIP` with sub-millisecond overhead.
 
 ---
 
@@ -332,7 +332,7 @@ Production modules are organized across `plugins/quench-dev-tasks/server/` (MCP 
 | `scripts/check_test_tiering_invariants.py` | T1 | Physical test tiering gate invariant scanner asserting H ∩ Tier-1 = ∅ and collection integrity | Clean subprocess invocation with sanitized environment |
 | `scripts/check_test_duration_baselines.py` | T1 | Test suite timing baseline & variance benchmark gate ($CV \le 15\%$, 8s hard fail / 5s warn, Tier-2 1.15x warn / 1.30x panic dynamic envelope with 30s floor) | 1 warmup + 3 measured iterations, ddof=1, reentrancy-safe subprocess runner |
 | `plugins/quench-dev-tasks/scripts/rules_exporter.py` | T1 | Cursor MCP rules and IDE instruction exporter | Pure export; idempotent |
-| `plugins/quench-dev-tasks/scripts/git_pre_commit_guard.py` | T1 | Pre-commit hook enforcing Quench discipline & active task checks | Standalone script; zero external framework deps |
+| `plugins/quench-dev-tasks/scripts/git_pre_commit_guard.py` | T1 | Pre-commit hook enforcing Quorch discipline & active task checks | Standalone script; zero external framework deps |
 | `plugins/quench-dev-tasks/scripts/init_project.py` | T1 | Project onboarding, environment diagnostics & hook installer | Idempotent; supports `--ide` and `--install-git-hook` |
 | `adapters/` | T4 | Per-vendor HTTP adapter implementations | Each adapter: stateless, vendor-isolated |
 | `tool_surface_constants.py` | T2 | Single Source of Truth for tool names, counts, versions, and MISSING sentinel | Zero third-party dependencies; immutable frozensets |

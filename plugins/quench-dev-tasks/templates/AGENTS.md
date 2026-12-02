@@ -1,7 +1,7 @@
-# {{PROJECT_NAME}} — Quench DevTasks Agent Governance Card
+# {{PROJECT_NAME}} — Quorch DevTasks Agent Governance Card
 
-> You are operating within the **Quench-governed codebase (`{{PROJECT_NAME}}`)**.  
-> All engineering activities are **strictly bound by the Quench DevTasks lifecycle**.  
+> You are operating within the **Quorch-governed codebase (`{{PROJECT_NAME}}`)**.  
+> All engineering activities are **strictly bound by the Quorch DevTasks lifecycle**.  
 > This file is the authoritative cross-IDE entry point (Antigravity · Cursor · Claude Code · Windsurf).
 
 ---
@@ -10,7 +10,7 @@
 ## 1. Session Startup Protocol (MANDATORY FIRST STEP)
 
 **Before writing a single line of code**, call `dev_tasks_status(workspace_root="...")`.  
-*(All Quench tools are registered as eager tools — invoke `dev_tasks_*` directly)*
+*(All Quorch tools are registered as eager tools — invoke `dev_tasks_*` directly)*
 
 - If active tasks exist → read the task file, proceed to `dev_tasks_checkout`.
 - If no active tasks exist → **do NOT touch source code**. Propose a task via `dev_tasks_propose` or ask the user.

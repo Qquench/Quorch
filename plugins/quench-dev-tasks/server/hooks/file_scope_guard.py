@@ -749,7 +749,7 @@ def check_task_status_guard(target_file: str, tool_name: str, args: dict) -> Opt
                     "decision": "ask",
                     "reason": (
                         f"[Initial Task Status Blocked / 任务单初始状态物理阻断]\n"
-                        f"New task file {filename} contains non-[{STATUS_PENDING}] task: {tid} [{st}]. Initial drafts must start at [{STATUS_PENDING}]. / 新建任务单 {filename} 包含非【{STATUS_PENDING}】任务: {tid}【{st}】。按照 Quench 治理规范，初稿一律必须从【{STATUS_PENDING}】开始。"
+                        f"New task file {filename} contains non-[{STATUS_PENDING}] task: {tid} [{st}]. Initial drafts must start at [{STATUS_PENDING}]. / 新建任务单 {filename} 包含非【{STATUS_PENDING}】任务: {tid}【{st}】。按照 Quorch 治理规范，初稿一律必须从【{STATUS_PENDING}】开始。"
                     ),
                 }
         if new_scan.duplicates:
@@ -1173,7 +1173,7 @@ def main():
                     f"Detected shell command attempting to write to governed task directory: {detected_target}\n"
                     f"检测到试图通过 Shell 写入/重定向受管任务目录：{detected_target}\n\n"
                     f"Command / 执行命令: {command[:200]}\n\n"
-                    f"★ 核心防线：任务单必须通过 Quench MCP 工具受管流转，严禁通过 Shell 重定向或直接写文件进行旁路篡写！"
+                    f"★ 核心防线：任务单必须通过 Quorch MCP 工具受管流转，严禁通过 Shell 重定向或直接写文件进行旁路篡写！"
                 )
                 emit_decision("deny", reason, event_type="DENIED")
                 return
@@ -1338,8 +1338,8 @@ def main():
         # 第三层：交互式弹窗向用户确认（Ask Modal）
         reason = (
             f"【未纳管代码修改确认 / Unmanaged Code Modification Confirmation】\n"
-            f"No Quench task is currently in '{STATUS_IN_PROGRESS}' state, and the target file did not match any fast-track whitelist or session bypass rule.\n"
-            f"当前工作区未处于任何 Quench 任务的“{STATUS_IN_PROGRESS}”状态，且目标文件未命中快速通道白名单或会话旁路规则。\n\n"
+            f"No Quorch task is currently in '{STATUS_IN_PROGRESS}' state, and the target file did not match any fast-track whitelist or session bypass rule.\n"
+            f"当前工作区未处于任何 Quorch 任务的“{STATUS_IN_PROGRESS}”状态，且目标文件未命中快速通道白名单或会话旁路规则。\n\n"
             f"📁 Target / 目标文件: {target_file}\n"
             f"💡 Model Justification / 模型修改理由: {desc}\n\n"
             f"Decision Options / 请进行决策：\n"

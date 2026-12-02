@@ -1,4 +1,4 @@
-# Quench Dev-Orchestrator Coding Standards (编码标准强制规则)
+# Quorch Dev-Orchestrator Coding Standards (编码标准强制规则)
 
 > **Origin**: Systemic Architecture Review → Refined Coding Standards  
 > **Enforcement Level**: Mandatory for all runner models implementing tasks within `quench-dev-tasks`.  
